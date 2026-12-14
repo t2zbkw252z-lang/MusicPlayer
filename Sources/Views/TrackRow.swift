@@ -2,54 +2,62 @@ import SwiftUI
 
 struct TrackRow: View {
     let track: Track
+    var isCurrent: Bool = false
+    var isPlaying: Bool = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 7)
-                .fill(Color.white.opacity(0.08))
-                .frame(width: 40, height: 40)
-                .overlay(
-                    Image(systemName: icon)
-                        .font(.system(size: 15))
-                        .foregroundStyle(.white.opacity(0.7))
-                )
+        HStack(spacing: 13) {
+            ZStack {
+                if let url = track.artworkURL {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Theme.accentSoft
+                    }
+                    .frame(width: 48, height: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                } else {
+                    VinylDisc(artworkURL: nil, size: 48)
+                }
+                if isCurrent {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .fill(Color.black.opacity(0.35))
+                        .frame(width: 48, height: 48)
+                    Image(systemName: isPlaying ? "waveform" : "pause.fill")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+            }
+            .frame(width: 48, height: 48)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(track.title)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: 15, weight: isCurrent ? .bold : .semibold))
+                    .foregroundStyle(isCurrent ? Theme.accent : Theme.ink)
                     .lineLimit(1)
-                HStack(spacing: 6) {
+                HStack(spacing: 7) {
                     Text(track.subtitle)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.ink2)
                         .lineLimit(1)
-                    Text("·").foregroundStyle(.secondary)
-                    Text(track.sourceLabel)
-                        .font(.system(size: 10))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(Color.white.opacity(0.08), in: Capsule())
-                        .foregroundStyle(.secondary)
+                    SourceChip(text: track.sourceLabel)
                 }
             }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 6)
 
             Text(track.durationText)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(Theme.ink3)
         }
-        .padding(.vertical, 3)
-        .contentShape(Rectangle())
-    }
-
-    private var icon: String {
-        switch track.source {
-        case .local: return "iphone"
-        case .audius: return "waveform"
-        case .jamendo: return "music.note"
-        case .archive: return "building.columns"
-        case .qq: return "music.note.list"
-        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(isCurrent ? Theme.accent.opacity(0.55) : Theme.hairline,
+                        lineWidth: isCurrent ? 1.5 : 1)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }

@@ -7,72 +7,80 @@ struct LibraryView: View {
     @State private var importing = false
 
     var body: some View {
-        NavigationStack {
-            List {
-                if library.tracks.isEmpty {
-                    Section {
-                        VStack(spacing: 10) {
-                            Image(systemName: "square.and.arrow.down")
-                                .font(.system(size: 30))
-                                .foregroundStyle(.secondary)
-                            Text("还没有本地音乐")
-                                .font(.headline)
-                            Text("点右上角「+」从「文件」App 或 iTunes 共享导入，\n也可以把音乐直接拖进 Documents/Music")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
+        VStack(spacing: 0) {
+            PageHeader(
+                title: "本地",
+                subtitle: library.tracks.isEmpty ? "你的唱片架" : "唱片架 · 共 \(library.tracks.count) 首",
+                trailing: AnyView(
+                    HStack(spacing: 10) {
+                        HeaderIconButton(systemImage: "arrow.clockwise") {
+                            library.refresh()
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 28)
+                        HeaderIconButton(systemImage: "plus") {
+                            importing = true
+                        }
                     }
-                } else {
-                    Section {
-                        ForEach(library.tracks) { track in
-                            Button {
-                                player.play(track, in: library.tracks)
-                            } label: {
-                                TrackRow(track: track)
-                            }
-                            .buttonStyle(.plain)
+                )
+            )
+
+            if library.tracks.isEmpty {
+                ScrollView {
+                    VStack(spacing: 18) {
+                        EmptyStateView(
+                            title: "唱片架还是空的",
+                            message: "点右上角「+」从「文件」导入音乐，\n也可以把文件拖进 Documents/Music"
+                        )
+                        Button {
+                            importing = true
+                        } label: {
+                            Label("导入音乐", systemImage: "square.and.arrow.down")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(Theme.onAccent)
+                                .padding(.horizontal, 26)
+                                .padding(.vertical, 13)
+                                .background(Theme.accent, in: Capsule())
+                                .shadow(color: Theme.accent.opacity(0.4), radius: 14, y: 6)
                         }
-                        .onDelete { offsets in
-                            for i in offsets { library.delete(library.tracks[i]) }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 30)
+                }
+            } else {
+                List {
+                    ForEach(library.tracks) { track in
+                        Button {
+                            player.play(track, in: library.tracks)
+                        } label: {
+                            TrackRow(
+                                track: track,
+                                isCurrent: player.current?.id == track.id,
+                                isPlaying: player.isPlaying
+                            )
                         }
-                    } header: {
-                        Text("共 \(library.tracks.count) 首")
+                        .buttonStyle(.plain)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                    }
+                    .onDelete { offsets in
+                        for i in offsets { library.delete(library.tracks[i]) }
                     }
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
-            .listStyle(.plain)
-            .navigationTitle("本地音乐")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        importing = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        library.refresh()
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                }
-            }
-            .fileImporter(
-                isPresented: $importing,
-                allowedContentTypes: [.audio],
-                allowsMultipleSelection: true
-            ) { result in
-                switch result {
-                case .success(let urls):
-                    let n = library.importFiles(urls)
-                    if n == 0, let err = library.lastError { player.errorMessage = err }
-                case .failure(let error):
-                    player.errorMessage = error.localizedDescription
-                }
+        }
+        .fileImporter(
+            isPresented: $importing,
+            allowedContentTypes: [.audio],
+            allowsMultipleSelection: true
+        ) { result in
+            switch result {
+            case .success(let urls):
+                let n = library.importFiles(urls)
+                if n == 0, let err = library.lastError { player.errorMessage = err }
+            case .failure(let error):
+                player.errorMessage = error.localizedDescription
             }
         }
     }

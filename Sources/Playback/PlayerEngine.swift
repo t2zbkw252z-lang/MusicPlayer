@@ -56,6 +56,9 @@ final class PlayerEngine: ObservableObject {
                     let d = item.duration.seconds
                     if d.isFinite && d > 0 { self.duration = d }
                 }
+                if self.isPlaying, let current = self.current {
+                    ListeningStats.shared.addSeconds(0.5, track: current)
+                }
                 self.pushNowPlaying()
             }
         }
@@ -211,6 +214,7 @@ final class PlayerEngine: ObservableObject {
                 self.player.replaceCurrentItem(with: item)
                 self.player.play()
                 self.isPlaying = true
+                ListeningStats.shared.recordPlay(track)
                 self.isLoading = false
                 self.pushNowPlaying()
             } catch {

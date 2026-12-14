@@ -8,7 +8,7 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "2.0.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.9"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
@@ -19,11 +19,12 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      - path: Support/Assets.xcassets
     info:
       path: Support/Info.plist
       properties:
-        CFBundleDisplayName: MusicPlayer
-        CFBundleShortVersionString: "1.0.0"
+        CFBundleDisplayName: 黑胶
+        CFBundleShortVersionString: "2.0.0"
         UIBackgroundModes:
           - audio
         UIFileSharingEnabled: true
@@ -41,4 +42,5 @@ targets:
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGNING_ALLOWED: NO
         TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_EMIT_LOC_STRINGS: NO
