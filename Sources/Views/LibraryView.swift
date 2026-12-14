@@ -35,13 +35,14 @@ struct LibraryView: View {
                         Button {
                             importing = true
                         } label: {
-                            Label("导入音乐", systemImage: "square.and.arrow.down")
-                                .font(.system(size: importFontSize, weight: .bold))
-                                .foregroundStyle(Theme.onAccent)
-                                .padding(.horizontal, 26)
-                                .padding(.vertical, 13)
-                                .background(Theme.accent, in: Capsule())
-                                .shadow(color: Theme.accent.opacity(0.4), radius: 14, y: 6)
+                            // 本屏唯一白胶囊：主动作
+                            Text("导入音乐")
+                                .font(FV.font(FV.TypeSize.button, .medium))
+                                .foregroundStyle(FV.onCapsule)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: FV.primaryCapsuleHeight)
+                                .background(FV.capsule, in: Capsule())
+                                .padding(.horizontal, FV.Space.textMargin)
                         }
                         .buttonStyle(.plain)
                     }
@@ -62,7 +63,7 @@ struct LibraryView: View {
                         .buttonStyle(.plain)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                        .listRowInsets(EdgeInsets(top: 5, leading: FV.Space.cardMargin, bottom: 5, trailing: FV.Space.cardMargin))
                     }
                     .onDelete { offsets in
                         for i in offsets { library.delete(library.tracks[i]) }
@@ -70,6 +71,7 @@ struct LibraryView: View {
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
+                .refreshable { library.refresh() }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .mpImportMusic)) { _ in

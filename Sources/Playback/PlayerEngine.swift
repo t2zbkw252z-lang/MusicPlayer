@@ -41,6 +41,9 @@ final class PlayerEngine: ObservableObject {
     private var loadTask: Task<Void, Never>?
     private var statusObserver: NSKeyValueObservation?
     private var fallbackTried = 0
+    private var wasPlayingBeforeInterruption = false
+    private var artworkTrackID: String?
+    private var artworkImage: UIImage?
 
     init() {
         configureAudioSession()
@@ -72,6 +75,50 @@ final class PlayerEngine: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in self?.handleEnded() }
+        }
+
+        // 电话 / Siri 打断：暂停，打断结束且系统允许时自动续播
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            Task { @MainActor in self?.handleInterruption(note) }
+        }
+        // 耳机拔出 / 蓝牙断开：暂停，不外放
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            Task { @MainActor in self?.handleRouteChange(note) }
+        }
+    }
+
+    private func handleInterruption(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        switch type {
+        case .began:
+            wasPlayingBeforeInterruption = isPlaying
+            if isPlaying { pause() }
+        case .ended:
+            let optionsRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            let options = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
+            if wasPlayingBeforeInterruption, options.contains(.shouldResume) {
+                resume()
+            }
+            wasPlayingBeforeInterruption = false
+        @unknown default:
+            break
+        }
+    }
+
+    private func handleRouteChange(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+              let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
+        if reason == .oldDeviceUnavailable, isPlaying {
+            pause()
         }
     }
 
@@ -105,10 +152,25 @@ final class PlayerEngine: ObservableObject {
     }
 
     func removeFromQueue(at offsets: IndexSet) {
+        let removedCurrent = offsets.contains(index)
+        let removedBefore = offsets.filter { $0 < index }.count
         for i in offsets.sorted(by: >) where queue.indices.contains(i) {
             queue.remove(at: i)
         }
-        index = min(index, max(0, queue.count - 1))
+        if queue.isEmpty {
+            index = 0
+            current = nil
+            isPlaying = false
+            player.pause()
+            player.replaceCurrentItem(with: nil)
+            pushNowPlaying()
+            LiveActivityManager.shared.end()
+            return
+        }
+        index = min(max(0, index - removedBefore), queue.count - 1)
+        if removedCurrent {
+            load(queue[index])
+        }
     }
 
     // MARK: - 播放控制
@@ -119,6 +181,11 @@ final class PlayerEngine: ObservableObject {
 
     func resume() {
         guard current != nil else { return }
+        // 已播到结尾时从头播（不循环模式播完后点播放）
+        if duration > 0, currentTime >= duration - 0.5 {
+            player.seek(to: .zero)
+            currentTime = 0
+        }
         player.play()
         isPlaying = true
         pushNowPlaying()
@@ -138,6 +205,14 @@ final class PlayerEngine: ObservableObject {
             index += 1
             load(queue[index])
         } else if repeatMode == .all {
+            if shuffle, queue.count > 1 {
+                // 随机整轮播完重新洗牌，且新一轮第一首不与刚播完的重复
+                let last = queue[index]
+                queue.shuffle()
+                if queue.first?.id == last.id {
+                    queue.swapAt(0, queue.count - 1)
+                }
+            }
             index = 0
             load(queue[0])
         } else if auto {
@@ -165,7 +240,7 @@ final class PlayerEngine: ObservableObject {
     }
 
     func seek(to seconds: Double) {
-        let target = max(0, seconds)
+        let target = duration > 0 ? min(max(0, seconds), duration) : max(0, seconds)
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600)) { _ in }
         currentTime = target
         pushNowPlaying()
@@ -305,6 +380,7 @@ final class PlayerEngine: ObservableObject {
         center.nextTrackCommand.isEnabled = true
         center.previousTrackCommand.isEnabled = true
         center.changePlaybackPositionCommand.isEnabled = true
+        center.togglePlayPauseCommand.isEnabled = true
 
         center.playCommand.addTarget { [weak self] _ in
             Task { @MainActor in self?.resume() }
@@ -320,6 +396,10 @@ final class PlayerEngine: ObservableObject {
         }
         center.previousTrackCommand.addTarget { [weak self] _ in
             Task { @MainActor in self?.previous() }
+            return .success
+        }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.toggle() }
             return .success
         }
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
@@ -342,6 +422,22 @@ final class PlayerEngine: ObservableObject {
         ]
         if duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
         if let album = track.album { info[MPMediaItemPropertyAlbumTitle] = album }
+        if artworkTrackID == track.id, let artworkImage {
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: artworkImage.size) { _ in
+                artworkImage
+            }
+        } else if let url = track.artworkURL {
+            // 异步取封面（走统一缓存），拿到后刷新锁屏信息
+            let trackID = track.id
+            Task { @MainActor in
+                if let image = await ArtworkCache.image(for: url, targetPixel: 600),
+                   self.current?.id == trackID {
+                    self.artworkTrackID = trackID
+                    self.artworkImage = image
+                    self.pushNowPlaying()
+                }
+            }
+        }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         if isPlaying {
             UIApplication.shared.beginReceivingRemoteControlEvents()

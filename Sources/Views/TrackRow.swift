@@ -6,45 +6,42 @@ struct TrackRow: View {
     var isPlaying: Bool = false
     @ObservedObject private var favorites = Favorites.shared
 
-    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = 15
-    @ScaledMetric(relativeTo: .caption) private var subtitleSize: CGFloat = 12.5
+    @ScaledMetric(relativeTo: .headline) private var titleSize: CGFloat = FV.TypeSize.navTitle
+    @ScaledMetric(relativeTo: .footnote) private var subtitleSize: CGFloat = FV.TypeSize.caption
     @ScaledMetric(relativeTo: .caption) private var durationSize: CGFloat = 12
 
     var body: some View {
-        HStack(spacing: 13) {
+        HStack(spacing: 14) {
             ZStack {
                 if let url = track.artworkURL {
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        Theme.accentSoft
-                    }
-                    .frame(width: 48, height: 48)
-                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    ArtworkImage(url: url, targetSize: 56)
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: FV.Radius.thumb, style: .continuous))
+                        .pictureOutline(radius: FV.Radius.thumb)
                 } else {
-                    VinylDisc(artworkURL: nil, size: 48)
+                    VinylDisc(artworkURL: nil, size: 56)
                 }
                 if isCurrent {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .fill(Color.black.opacity(0.35))
-                        .frame(width: 48, height: 48)
+                    RoundedRectangle(cornerRadius: FV.Radius.thumb, style: .continuous)
+                        .fill(FV.pictureScrim.opacity(0.45))
+                        .frame(width: 56, height: 56)
                     Image(systemName: isPlaying ? "waveform" : "pause.fill")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.white)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(FV.text)
                 }
             }
-            .frame(width: 48, height: 48)
+            .frame(width: 56, height: 56)
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(track.title)
-                    .font(.system(size: titleSize, weight: isCurrent ? .bold : .semibold))
-                    .foregroundStyle(isCurrent ? Theme.accent : Theme.ink)
+                    .font(FV.font(titleSize, .medium))
+                    .foregroundStyle(FV.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 Text(track.subtitle)
-                    .font(.system(size: subtitleSize))
-                    .foregroundStyle(Theme.ink2)
+                    .font(FV.font(subtitleSize))
+                    .foregroundStyle(FV.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
@@ -53,25 +50,21 @@ struct TrackRow: View {
 
             if favorites.contains(track) {
                 Image(systemName: "heart.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(FV.capsule)
                     .accessibilityHidden(true)
             }
 
             Text(track.durationText)
-                .font(.system(size: durationSize, design: .monospaced))
-                .foregroundStyle(Theme.ink3)
+                .font(FV.font(durationSize, .medium))
+                .monospacedDigit()
+                .foregroundStyle(FV.textSecondary)
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 10)
+        .padding(.trailing, 18)
         .padding(.vertical, 10)
-        .background(Theme.panel,
-                    in: RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
-                .stroke(isCurrent ? Theme.accent.opacity(0.55) : Theme.hairline,
-                        lineWidth: isCurrent ? 1.5 : 1)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
+        .veil(opacity: isCurrent ? 0.17 : 0.10)
+        .contentShape(RoundedRectangle(cornerRadius: FV.Radius.veil, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityValue(isCurrent ? (isPlaying ? "正在播放" : "已暂停") : "")
     }

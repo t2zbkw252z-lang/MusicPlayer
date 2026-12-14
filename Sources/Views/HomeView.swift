@@ -5,6 +5,9 @@ import SwiftUI
 /// 每块独立加载、独立失败、独立重试；先渲染上次缓存，再后台刷新。
 struct HomeView: View {
     @EnvironmentObject private var player: PlayerEngine
+    /// 本地唱片架入口（底栏不再放本地 tab，从首页卡片进）
+    var onOpenLibrary: () -> Void = {}
+    @ObservedObject private var library = LocalLibrary.shared
 
     private enum SectionState<T> {
         case loading
@@ -20,15 +23,16 @@ struct HomeView: View {
     @State private var openedPlaylist: Playlist?
     @State private var started = false
 
-    @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 32
+    @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = FV.TypeSize.screenTitle
     @ScaledMetric(relativeTo: .footnote) private var dateSize: CGFloat = 13
-    @ScaledMetric(relativeTo: .headline) private var sectionSize: CGFloat = 17
+    @ScaledMetric(relativeTo: .title2) private var sectionSize: CGFloat = FV.TypeSize.section
     @ScaledMetric(relativeTo: .footnote) private var moreSize: CGFloat = 13
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 24) {
                 header
+                libraryCard
                 playlistSection
                 chartSection(title: "热歌榜", subtitle: "网易云", state: hot) { await loadHot() }
                 newSongsSection
@@ -36,7 +40,7 @@ struct HomeView: View {
                 chartSection(title: "酷狗 TOP500", subtitle: "酷狗", state: kugouTop) { await loadKugouTop() }
             }
             .padding(.horizontal, Theme.pagePadding)
-            .padding(.top, 14)
+            .padding(.top, 10)
             .padding(.bottom, 24)
         }
         .refreshable { await loadAll() }
@@ -50,26 +54,60 @@ struct HomeView: View {
             PlaylistDetailView(playlist: playlist)
                 .environmentObject(player)
                 .presentationDragIndicator(.visible)
+                .presentationCornerRadius(FV.Radius.picture)
+                .presentationBackground { FVGround() }
         }
     }
 
     // MARK: - 头部
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("\(dateText) · \(greeting)")
-                .font(.system(size: dateSize, weight: .medium))
-                .foregroundStyle(Theme.ink2)
+        VStack(alignment: .leading, spacing: 3) {
+            FVKicker(text: "\(dateText) · \(greeting)")
             Text("今日推荐")
-                .font(.system(size: heroSize, weight: .bold, design: .rounded))
-                .foregroundStyle(Theme.ink)
+                .font(FV.font(heroSize, .medium))
+                .foregroundStyle(FV.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
             Text("不用登录，打开就有歌")
-                .font(.system(size: dateSize))
-                .foregroundStyle(Theme.ink2)
+                .font(FV.font(FV.TypeSize.body))
+                .foregroundStyle(FV.textSecondary)
         }
+        .padding(.leading, FV.Space.sm)
         .accessibilityElement(children: .combine)
+    }
+
+    /// 本地唱片架：面纱行，点进本地页（导入 / 播放本地文件）
+    private var libraryCard: some View {
+        Button(action: onOpenLibrary) {
+            HStack(spacing: 14) {
+                VinylDisc(artworkURL: nil, size: 48)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    FVKicker(text: "本地音乐")
+                    Text("我的唱片架")
+                        .font(FV.font(FV.TypeSize.navTitle, .medium))
+                        .foregroundStyle(FV.text)
+                    Text(library.tracks.isEmpty
+                         ? "导入文件，随时听"
+                         : "共 \(library.tracks.count) 首")
+                        .font(FV.font(FV.TypeSize.caption))
+                        .foregroundStyle(FV.textSecondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(FV.textLabel)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+            .frame(minHeight: FV.minTouch)
+            .veil()
+            .contentShape(RoundedRectangle(cornerRadius: FV.Radius.veil, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("本地音乐，我的唱片架\(library.tracks.isEmpty ? "" : "，共 \(library.tracks.count) 首")")
     }
 
     private var dateText: String {
@@ -162,11 +200,13 @@ struct HomeView: View {
                         if let first = list.first { player.play(first, in: list) }
                     } label: {
                         Label("播放全部", systemImage: "play.fill")
-                            .font(.system(size: moreSize, weight: .semibold))
-                            .foregroundStyle(Theme.onAccent)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: Theme.minTouch)
-                            .background(Theme.accent, in: Capsule())
+                            .font(FV.font(FV.TypeSize.chip, .medium))
+                            .foregroundStyle(FV.text)
+                            .padding(.horizontal, 16)
+                            .frame(height: FV.chipHeight)
+                            .frame(minHeight: FV.minTouch)
+                            .background(FV.veil, in: Capsule())
+                            .overlay(Capsule().strokeBorder(FV.chipOutline, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("播放全部\(title)")
@@ -178,7 +218,7 @@ struct HomeView: View {
             case .failed:
                 sectionFailed(retry: retry)
             case .loaded(let list):
-                VStack(spacing: 8) {
+                VStack(spacing: FV.Space.gap) {
                     ForEach(Array(list.prefix(10).enumerated()), id: \.element.id) { index, track in
                         Button {
                             player.play(track, in: list)
@@ -202,60 +242,54 @@ struct HomeView: View {
     private func sectionHeader(title: String, subtitle: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
-                .font(.system(size: sectionSize, weight: .bold, design: .rounded))
-                .foregroundStyle(Theme.ink)
+                .font(FV.font(sectionSize, .medium))
+                .foregroundStyle(FV.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
             Text(subtitle)
-                .font(.system(size: moreSize))
-                .foregroundStyle(Theme.ink3)
+                .font(FV.font(FV.TypeSize.body))
+                .foregroundStyle(FV.textSecondary)
         }
+        .padding(.leading, FV.Space.sm)
         .accessibilityElement(children: .combine)
     }
 
     private var sectionLoading: some View {
-        HStack(spacing: 10) {
-            ProgressView().tint(Theme.accent)
-            Text("加载中…")
-                .font(.system(size: moreSize))
-                .foregroundStyle(Theme.ink2)
+        // 面纱骨架：三行占位，呼吸式明暗（降低动态效果时静止）
+        VStack(spacing: FV.Space.gap) {
+            ForEach(0..<3, id: \.self) { _ in
+                SkeletonVeil(height: 76)
+            }
         }
-        .frame(maxWidth: .infinity, minHeight: 72)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .stroke(Theme.hairline, lineWidth: 1)
-        )
+        .accessibilityLabel("加载中")
     }
 
     private func sectionFailed(retry: @escaping () async -> Void) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "wifi.exclamationmark")
-                .foregroundStyle(Theme.ink3)
+                .foregroundStyle(FV.textLabel)
                 .accessibilityHidden(true)
             Text("这一块没加载出来")
-                .font(.system(size: moreSize))
-                .foregroundStyle(Theme.ink2)
+                .font(FV.font(FV.TypeSize.body))
+                .foregroundStyle(FV.textSecondary)
             Spacer()
             Button {
                 Task { await retry() }
             } label: {
                 Text("重试")
-                    .font(.system(size: moreSize, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
+                    .font(FV.font(FV.TypeSize.chip, .medium))
+                    .foregroundStyle(FV.text)
                     .padding(.horizontal, 16)
-                    .frame(minHeight: Theme.minTouch)
-                    .background(Theme.accentSoft, in: Capsule())
+                    .frame(height: FV.chipHeight)
+                    .frame(minHeight: FV.minTouch)
+                    .background(FV.veil, in: Capsule())
+                    .overlay(Capsule().strokeBorder(FV.chipOutline, lineWidth: 1))
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 72)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .stroke(Theme.hairline, lineWidth: 1)
-        )
+        .padding(.horizontal, 20)
+        .frame(minHeight: 76)
+        .veil()
     }
 
     // MARK: - 加载
@@ -338,24 +372,24 @@ private struct PlaylistCard: View {
                             Image(systemName: "headphones")
                             Text(count)
                         }
-                        .font(.system(size: badgeSize, weight: .semibold))
+                        .font(FV.font(badgeSize, .medium))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
-                        .background(Color.black.opacity(0.45), in: Capsule())
+                        .background(FV.pictureScrim.opacity(0.55), in: Capsule())
                         .padding(8)
                     }
                 }
                 Text(playlist.title)
-                    .font(.system(size: titleSize, weight: .semibold))
-                    .foregroundStyle(Theme.ink)
+                    .font(FV.font(titleSize, .medium))
+                    .foregroundStyle(FV.text)
                     .lineLimit(2)
                     .minimumScaleFactor(0.85)
                     .multilineTextAlignment(.leading)
                 if let subtitle = playlist.subtitle, !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(.system(size: subtitleSize))
-                        .foregroundStyle(Theme.ink2)
+                        .font(FV.font(subtitleSize))
+                        .foregroundStyle(FV.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
@@ -369,25 +403,17 @@ private struct PlaylistCard: View {
     private var artwork: some View {
         Group {
             if let url = playlist.artworkURL {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Theme.accentSoft
-                }
+                ArtworkImage(url: url, targetSize: cardSize)
             } else {
                 ZStack {
-                    Theme.accentSoft
+                    FV.veil
                     VinylDisc(artworkURL: nil, size: cardSize * 0.62)
                 }
             }
         }
         .frame(width: cardSize, height: cardSize)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Theme.hairline, lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.10), radius: 10, y: 5)
+        .clipShape(RoundedRectangle(cornerRadius: FV.Radius.picture, style: .continuous))
+        .pictureOutline(radius: FV.Radius.picture)
         .accessibilityHidden(true)
     }
 }
@@ -408,38 +434,34 @@ private struct NewSongCard: View {
             VStack(alignment: .leading, spacing: 7) {
                 ZStack {
                     if let url = track.artworkURL {
-                        AsyncImage(url: url) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            Theme.accentSoft
-                        }
-                        .frame(width: cardSize, height: cardSize)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        ArtworkImage(url: url, targetSize: cardSize)
+                            .frame(width: cardSize, height: cardSize)
+                            .clipShape(RoundedRectangle(cornerRadius: FV.Radius.tile, style: .continuous))
                     } else {
                         VinylDisc(artworkURL: nil, size: cardSize)
                     }
                     if isCurrent {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color.black.opacity(0.35))
+                        RoundedRectangle(cornerRadius: FV.Radius.tile, style: .continuous)
+                            .fill(FV.pictureScrim.opacity(0.45))
                             .frame(width: cardSize, height: cardSize)
                         Image(systemName: "waveform")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(.white)
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(FV.text)
                     }
                 }
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(isCurrent ? Theme.accent : Theme.hairline,
-                                lineWidth: isCurrent ? 2 : 1)
+                    RoundedRectangle(cornerRadius: FV.Radius.tile, style: .continuous)
+                        .strokeBorder(isCurrent ? Color.white : FV.pictureOutline,
+                                      lineWidth: 1)
                 )
                 Text(track.title)
-                    .font(.system(size: titleSize, weight: isCurrent ? .bold : .semibold))
-                    .foregroundStyle(isCurrent ? Theme.accent : Theme.ink)
+                    .font(FV.font(titleSize, .medium))
+                    .foregroundStyle(FV.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 Text(track.subtitle)
-                    .font(.system(size: subtitleSize))
-                    .foregroundStyle(Theme.ink2)
+                    .font(FV.font(subtitleSize))
+                    .foregroundStyle(FV.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
@@ -466,44 +488,41 @@ private struct RankedTrackRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Text("\(rank)")
-                .font(.system(size: rankSize, weight: .bold, design: .rounded))
-                .foregroundStyle(rank <= 3 ? Theme.accent : Theme.ink3)
+                .font(FV.font(rankSize, .medium))
+                .foregroundStyle(rank <= 3 ? FV.text : FV.textLabel)
                 .frame(width: 30)
                 .accessibilityHidden(true)
 
             ZStack {
                 if let url = track.artworkURL {
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        Theme.accentSoft
-                    }
-                    .frame(width: 48, height: 48)
-                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    ArtworkImage(url: url, targetSize: 56)
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: FV.Radius.thumb, style: .continuous))
+                        .pictureOutline(radius: FV.Radius.thumb)
                 } else {
-                    VinylDisc(artworkURL: nil, size: 48)
+                    VinylDisc(artworkURL: nil, size: 56)
                 }
                 if isCurrent {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .fill(Color.black.opacity(0.35))
-                        .frame(width: 48, height: 48)
+                    RoundedRectangle(cornerRadius: FV.Radius.thumb, style: .continuous)
+                        .fill(FV.pictureScrim.opacity(0.45))
+                        .frame(width: 56, height: 56)
                     Image(systemName: isPlaying ? "waveform" : "pause.fill")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.white)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(FV.text)
                 }
             }
-            .frame(width: 48, height: 48)
+            .frame(width: 56, height: 56)
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(track.title)
-                    .font(.system(size: titleSize, weight: isCurrent ? .bold : .semibold))
-                    .foregroundStyle(isCurrent ? Theme.accent : Theme.ink)
+                    .font(FV.font(titleSize, .medium))
+                    .foregroundStyle(FV.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 Text(track.subtitle)
-                    .font(.system(size: subtitleSize))
-                    .foregroundStyle(Theme.ink2)
+                    .font(FV.font(subtitleSize))
+                    .foregroundStyle(FV.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
@@ -511,20 +530,16 @@ private struct RankedTrackRow: View {
             Spacer(minLength: 6)
 
             Text(track.durationText)
-                .font(.system(size: durationSize, design: .monospaced))
-                .foregroundStyle(Theme.ink3)
+                .font(FV.font(durationSize, .medium))
+                .monospacedDigit()
+                .foregroundStyle(FV.textLabel)
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 10)
+        .padding(.trailing, 18)
         .padding(.vertical, 10)
-        .frame(minHeight: Theme.minTouch)
-        .background(Theme.panel,
-                    in: RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
-                .stroke(isCurrent ? Theme.accent.opacity(0.55) : Theme.hairline,
-                        lineWidth: isCurrent ? 1.5 : 1)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
+        .frame(minHeight: FV.minTouch)
+        .veil(opacity: isCurrent ? 0.17 : 0.10)
+        .contentShape(RoundedRectangle(cornerRadius: FV.Radius.veil, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("第 \(rank) 名，\(track.title)，\(track.subtitle)")
         .accessibilityValue(isCurrent ? (isPlaying ? "正在播放" : "已暂停") : "")

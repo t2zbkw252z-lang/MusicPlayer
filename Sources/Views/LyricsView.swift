@@ -56,13 +56,13 @@ struct LyricsView: View {
                         return // 用户在看别处，先不抢
                     }
                     followSuspended = false
-                    withAnimation(.easeInOut(duration: 0.45)) {
+                    withAnimation(FV.Motion.enter) {
                         proxy.scrollTo(index, anchor: .center)
                     }
                 }
                 .onChange(of: followSuspended) { _, suspended in
                     if !suspended {
-                        withAnimation(.easeInOut(duration: 0.45)) {
+                        withAnimation(FV.Motion.enter) {
                             proxy.scrollTo(currentIndex, anchor: .center)
                         }
                     }
@@ -87,19 +87,20 @@ struct LyricsView: View {
                     followSuspended = false
                 } label: {
                     Label("回到当前", systemImage: "location.fill")
-                        .font(.system(size: resumeSize, weight: .semibold))
-                        .foregroundStyle(Theme.onAccent)
+                        .font(FV.font(resumeSize, .medium))
+                        .foregroundStyle(FV.text)
                         .padding(.horizontal, 16)
-                        .frame(minHeight: Theme.minTouch)
-                        .background(Theme.accent, in: Capsule())
-                        .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                        .frame(height: FV.chipHeight)
+                        .frame(minHeight: FV.minTouch)
+                        .background(FV.groundFoot.opacity(0.78), in: Capsule())
+                        .overlay(Capsule().strokeBorder(FV.chipOutline, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .padding(.bottom, 6)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: followSuspended)
+        .animation(FV.Motion.standard, value: followSuspended)
     }
 
     private func lineView(_ line: LyricLine) -> some View {
@@ -112,15 +113,13 @@ struct LyricsView: View {
         } label: {
             VStack(spacing: 4) {
                 Text(line.text)
-                    .font(.system(size: isCurrent ? currentSize : lineSize,
-                                  weight: isCurrent ? .bold : .medium,
-                                  design: .rounded))
+                    .font(FV.font(isCurrent ? currentSize : lineSize, .medium))
                     .foregroundStyle(textColor(isCurrent: isCurrent, distance: distance))
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
                 if let translation = line.translation {
                     Text(translation)
-                        .font(.system(size: translationSize))
+                        .font(FV.font(translationSize))
                         .foregroundStyle(translationColor(isCurrent: isCurrent))
                         .multilineTextAlignment(.center)
                 }
@@ -133,22 +132,20 @@ struct LyricsView: View {
         .accessibilityLabel(line.translation.map { "\(line.text)，\($0)" } ?? line.text)
         .accessibilityValue(isCurrent ? "正在唱" : "")
         .accessibilityHint("点按跳到这一句")
-        .animation(.easeInOut(duration: 0.3), value: currentIndex)
+        .animation(FV.Motion.quick, value: currentIndex)
     }
 
     private func textColor(isCurrent: Bool, distance: Int) -> Color {
-        if isCurrent { return immersive ? .white : Theme.ink }
-        let base: Color = immersive ? .white : Theme.ink2
+        if isCurrent { return FV.text }
         switch distance {
-        case 1: return base.opacity(0.75)
-        case 2: return base.opacity(0.5)
-        default: return base.opacity(0.32)
+        case 1: return FV.text.opacity(0.76)
+        case 2: return FV.text.opacity(0.55)
+        default: return FV.text.opacity(0.38)
         }
     }
 
     private func translationColor(isCurrent: Bool) -> Color {
-        if immersive { return .white.opacity(isCurrent ? 0.85 : 0.45) }
-        return isCurrent ? Theme.accent : Theme.ink3
+        FV.text.opacity(isCurrent ? 0.76 : 0.45)
     }
 }
 
@@ -163,18 +160,18 @@ struct LyricsPlaceholder: View {
         VStack(spacing: 12) {
             if loading {
                 ProgressView()
-                    .tint(immersive ? .white : Theme.accent)
+                    .tint(FV.text)
                 Text("找歌词中…")
-                    .font(.system(size: textSize))
-                    .foregroundStyle(immersive ? .white.opacity(0.8) : Theme.ink2)
+                    .font(FV.font(textSize))
+                    .foregroundStyle(FV.textSecondary)
             } else {
                 Image(systemName: "text.quote")
-                    .font(.system(size: 30, weight: .light))
-                    .foregroundStyle(immersive ? .white.opacity(0.6) : Theme.ink3)
+                    .font(.system(size: 30, weight: .regular))
+                    .foregroundStyle(FV.textLabel)
                     .accessibilityHidden(true)
                 Text("暂无歌词")
-                    .font(.system(size: textSize))
-                    .foregroundStyle(immersive ? .white.opacity(0.8) : Theme.ink2)
+                    .font(FV.font(textSize))
+                    .foregroundStyle(FV.textSecondary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
