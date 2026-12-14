@@ -56,13 +56,16 @@ struct SearchView: View {
 
             if results.isEmpty && !loading {
                 ScrollView {
-                    EmptyStateView(
+                    VStack(spacing: 4) {
+                        AuroraShimmerText(text: searched ? "没找到" : "想听什么？", fontSize: 34)
+                            .padding(.top, 30)
+                        EmptyStateView(
                         title: searched ? "没找到" : "淘一张唱片",
                         message: searched
                             ? "换个关键词试试"
                             : "搜歌名或歌手，全部曲库一起找\n每首自动挑音质最好的那个播"
-                    )
-                    .padding(.top, 26)
+                        )
+                    }
                 }
             } else {
                 List(results) { track in
