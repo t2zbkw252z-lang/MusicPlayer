@@ -26,6 +26,7 @@ enum NetEaseCrypto {
         let keyData = Data(key.utf8)
         let ivData = Data(iv.utf8)
         var out = Data(count: data.count + kCCBlockSizeAES128)
+        let outCapacity = out.count
         var outLen = 0
         let status = out.withUnsafeMutableBytes { outBuf in
             data.withUnsafeBytes { inBuf in
@@ -36,7 +37,7 @@ enum NetEaseCrypto {
                                 keyBuf.baseAddress, kCCKeySizeAES128,
                                 ivBuf.baseAddress,
                                 inBuf.baseAddress, data.count,
-                                outBuf.baseAddress, out.count, &outLen)
+                                outBuf.baseAddress, outCapacity, &outLen)
                     }
                 }
             }
