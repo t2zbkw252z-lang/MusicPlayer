@@ -160,3 +160,5 @@ WidgetExtension/  MusicPlayerWidgets（灵动岛 + 锁屏 Live Activity）
 - 单曲版权受限的歌，任何档位都拿不到 purl
 - 解密只在本地做，缓存可一键清空
 - 仅 iPhone 竖屏（设计取向，未做 iPad/横屏）
+
+<!-- ci retrigger 2026-12-14 -->
