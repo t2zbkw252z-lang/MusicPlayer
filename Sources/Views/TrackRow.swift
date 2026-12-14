@@ -4,6 +4,7 @@ struct TrackRow: View {
     let track: Track
     var isCurrent: Bool = false
     var isPlaying: Bool = false
+    @ObservedObject private var favorites = Favorites.shared
 
     var body: some View {
         HStack(spacing: 13) {
@@ -44,6 +45,12 @@ struct TrackRow: View {
             }
 
             Spacer(minLength: 6)
+
+            if favorites.contains(track) {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+            }
 
             Text(track.durationText)
                 .font(.system(size: 12, design: .monospaced))

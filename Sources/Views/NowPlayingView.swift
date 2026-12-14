@@ -3,7 +3,9 @@ import SwiftUI
 struct NowPlayingView: View {
     @EnvironmentObject private var player: PlayerEngine
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var favorites = Favorites.shared
     @State private var dragging: Double? = nil
+    @State private var countUp = true
 
     var body: some View {
         ZStack {
@@ -50,9 +52,12 @@ struct NowPlayingView: View {
                 }
                 .padding(.horizontal, 30)
 
+                likesRow
+                    .padding(.top, 14)
+
                 progressBar
                     .padding(.horizontal, 30)
-                    .padding(.top, 26)
+                    .padding(.top, 20)
 
                 transport
                     .padding(.top, 22)
@@ -100,6 +105,28 @@ struct NowPlayingView: View {
         .frame(width: 320, height: 340, alignment: .topTrailing)
         .animation(.spring(response: 0.7, dampingFraction: 0.8), value: player.isPlaying)
         .allowsHitTesting(false)
+    }
+
+    /// 点赞微形变：爱心 pop + 光环，收藏数 3D 鼓轮滚动
+    private var likesRow: some View {
+        HStack(spacing: 6) {
+            HeartLikeButton(liked: favorites.contains(player.current)) {
+                guard let cur = player.current else { return false }
+                let on = favorites.toggle(cur)
+                countUp = on
+                return on
+            }
+            HStack(spacing: 4) {
+                RollingCount(value: favorites.count, up: countUp)
+                Text("首喜欢")
+            }
+            .font(.system(size: 14.5, weight: .medium))
+            .tracking(-0.1)
+            .foregroundStyle(Theme.ink)
+            .animation(.spring(response: 0.38, dampingFraction: 0.82), value: favorites.count)
+        }
+        .opacity(player.current == nil ? 0.35 : 1)
+        .disabled(player.current == nil)
     }
 
     private var progressBar: some View {
@@ -159,43 +186,30 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { player.previous() } label: {
+            PressDeform { player.previous() } content: {
                 Image(systemName: "backward.fill")
                     .font(.system(size: 27, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .frame(width: 56, height: 56)
             }
-            .buttonStyle(.plain)
 
             Spacer()
 
-            Button { player.toggle() } label: {
-                ZStack {
-                    Circle()
-                        .fill(Theme.accent)
-                        .frame(width: 78, height: 78)
-                        .shadow(color: Theme.accent.opacity(0.45), radius: 18, y: 8)
-                    if player.isLoading {
-                        ProgressView().tint(.white)
-                    } else {
-                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 30, weight: .bold))
-                            .foregroundStyle(.white)
-                            .offset(x: player.isPlaying ? 0 : 2)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
+            MorphPlayButton(
+                isPlaying: player.isPlaying,
+                isLoading: player.isLoading,
+                diameter: 78,
+                glyph: 27
+            ) { player.toggle() }
 
             Spacer()
 
-            Button { player.next() } label: {
+            PressDeform { player.next() } content: {
                 Image(systemName: "forward.fill")
                     .font(.system(size: 27, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .frame(width: 56, height: 56)
             }
-            .buttonStyle(.plain)
 
             Spacer()
 

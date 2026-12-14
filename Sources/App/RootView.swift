@@ -1,5 +1,9 @@
 import SwiftUI
 
+extension Notification.Name {
+    static let mpImportMusic = Notification.Name("mp.importMusic")
+}
+
 enum AppTab: String, CaseIterable, Identifiable {
     case library, search, queue, stats, settings
 
@@ -30,6 +34,8 @@ struct RootView: View {
     @EnvironmentObject private var player: PlayerEngine
     @State private var tab: AppTab = .library
     @State private var showNowPlaying = false
+    @State private var drawerOpen = false
+    @State private var toast: String? = nil
 
     var body: some View {
         ZStack {
@@ -46,16 +52,43 @@ struct RootView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .overlay {
+            if drawerOpen {
+                Color.black.opacity(0.001)
+                    .ignoresSafeArea()
+                    .onTapGesture { drawerOpen = false }
+            }
+        }
+        .overlay(alignment: .top) {
+            if let toast {
+                Text(toast)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.onAccent)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .background(Theme.vinyl.opacity(0.88), in: Capsule())
+                    .padding(.top, 12)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
                 if player.current != nil {
                     MiniPlayer { showNowPlaying = true }
+                        .padding(.horizontal, 16)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                tabBar
+                LiquidGlassTabBar(
+                    selection: Binding(
+                        get: { AppTab.allCases.firstIndex(of: tab) ?? 0 },
+                        set: { tab = AppTab.allCases[min(AppTab.allCases.count - 1, max(0, $0))] }
+                    ),
+                    drawerOpen: $drawerOpen,
+                    tabs: AppTab.allCases.map { (icon: $0.icon, title: $0.title) },
+                    tiles: Self.drawerTiles,
+                    onTile: handleTile
+                )
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
             .animation(.spring(response: 0.45, dampingFraction: 0.85), value: player.current?.id)
         }
         .sheet(isPresented: $showNowPlaying) {
@@ -77,35 +110,68 @@ struct RootView: View {
         .tint(Theme.accent)
     }
 
-    private var tabBar: some View {
-        HStack(spacing: 2) {
-            ForEach(AppTab.allCases) { item in
-                Button {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                        tab = item
-                    }
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: 18, weight: .semibold))
-                        Text(item.title)
-                            .font(.system(size: 10, weight: .semibold))
-                    }
-                    .foregroundStyle(tab == item ? Theme.onAccent : Theme.ink2)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
-                    .background(
-                        tab == item ? Theme.accent : Color.clear,
-                        in: Capsule()
-                    )
-                }
-                .buttonStyle(.plain)
+    // MARK: - "+" 抽屉快捷动作（全部接真实功能）
+
+    static let drawerTiles: [(icon: String, name: String)] = [
+        ("square.and.arrow.down", "导入"),
+        ("qrcode.viewfinder", "扫码登录"),
+        ("heart.fill", "我喜欢"),
+        ("shuffle", "随机"),
+        ("repeat", "循环"),
+        ("playpause.fill", "播放暂停"),
+        ("forward.fill", "下一首"),
+        ("trash", "清空统计"),
+    ]
+
+    private func handleTile(_ i: Int) {
+        switch i {
+        case 0:
+            tab = .library
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                NotificationCenter.default.post(name: .mpImportMusic, object: nil)
             }
+        case 1:
+            tab = .settings
+            showToast("在「账号」里扫码登录")
+        case 2:
+            let favs = Favorites.shared.tracks
+            if let first = favs.first {
+                player.play(first, in: favs)
+                showNowPlaying = true
+            } else {
+                showToast("还没有喜欢的歌，播放页点爱心收藏")
+            }
+        case 3:
+            player.toggleShuffle()
+            showToast(player.shuffle ? "随机播放开" : "随机播放关")
+        case 4:
+            player.cycleRepeat()
+            showToast(player.repeatMode.title)
+        case 5:
+            if player.current != nil {
+                player.toggle()
+            } else {
+                showToast("先选一首歌播放")
+            }
+        case 6:
+            if player.current != nil {
+                player.next()
+            } else {
+                showToast("先选一首歌播放")
+            }
+        case 7:
+            ListeningStats.shared.reset()
+            showToast("统计已清空")
+        default:
+            break
         }
-        .padding(5)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
-        .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+    }
+
+    private func showToast(_ text: String) {
+        withAnimation(.open) { toast = text }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+            withAnimation(.open) { toast = nil }
+        }
     }
 }
 
@@ -140,16 +206,12 @@ struct MiniPlayer: View {
                     .scaleEffect(0.85)
             }
 
-            Button {
-                player.toggle()
-            } label: {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(Theme.onAccent)
-                    .frame(width: 42, height: 42)
-                    .background(Theme.accent, in: Circle())
-            }
-            .buttonStyle(.plain)
+            MorphPlayButton(
+                isPlaying: player.isPlaying,
+                isLoading: player.isLoading,
+                diameter: 42,
+                glyph: 15
+            ) { player.toggle() }
 
             Button {
                 player.next()

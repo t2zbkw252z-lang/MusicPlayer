@@ -70,6 +70,9 @@ struct LibraryView: View {
                 .scrollContentBackground(.hidden)
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .mpImportMusic)) { _ in
+            importing = true
+        }
         .fileImporter(
             isPresented: $importing,
             allowedContentTypes: [.audio],
