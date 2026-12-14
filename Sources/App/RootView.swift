@@ -42,6 +42,15 @@ struct RootView: View {
     @State private var showNowPlaying = false
     @State private var drawerOpen = false
     @State private var toast: String? = nil
+    @State private var rootWidth: CGFloat = GlassLayout.referenceWidth
+
+    /// MiniPlayer 与底栏视觉间距：玻璃画布高 143（抽屉区），栏体只占底部
+    /// 54+15，栏上方有 74pt 透明区。VStack 间距取负值把播放框拉进
+    /// 透明区，视觉上紧挨底栏（约 10pt），而不是隔一整行列表。
+    private var miniBarSpacing: CGFloat {
+        let s = min(rootWidth / GlassLayout.referenceWidth, 1.15)
+        return 10 - 74 * s
+    }
 
     @ScaledMetric(relativeTo: .footnote) private var toastFontSize: CGFloat = 13
 
@@ -80,11 +89,24 @@ struct RootView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
+        .background(
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { rootWidth = geo.size.width }
+                    .onChange(of: geo.size.width) { _, width in
+                        rootWidth = width
+                    }
+            }
+        )
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 10) {
+            VStack(spacing: miniBarSpacing) {
                 if player.current != nil {
                     MiniPlayer { showNowPlaying = true }
                         .padding(.horizontal, 16)
+                        // 抽屉展开时面板占同一区域，播放框让位淡出
+                        .opacity(drawerOpen ? 0 : 1)
+                        .allowsHitTesting(!drawerOpen)
+                        .zIndex(1)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 LiquidGlassTabBar(
@@ -103,6 +125,7 @@ struct RootView: View {
                 )
             }
             .animation(.spring(response: 0.45, dampingFraction: 0.85), value: player.current?.id)
+            .animation(.easeInOut(duration: 0.25), value: drawerOpen)
         }
         .sheet(isPresented: $showNowPlaying) {
             NowPlayingView()

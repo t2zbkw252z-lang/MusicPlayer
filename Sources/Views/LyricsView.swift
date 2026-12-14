@@ -27,16 +27,16 @@ struct LyricsView: View {
         ZStack(alignment: .bottom) {
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 18) {
+                    LazyVStack(spacing: 14) {
                         // 头尾留白，让第一行/最后一行也能滚到正中
-                        Color.clear.frame(height: 90)
+                        Color.clear.frame(height: 70)
                         ForEach(lines) { line in
                             lineView(line)
                                 .id(line.id)
                         }
-                        Color.clear.frame(height: 90)
+                        Color.clear.frame(height: 70)
                     }
-                    .padding(.horizontal, 34)
+                    .padding(.horizontal, 28)
                 }
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 6)

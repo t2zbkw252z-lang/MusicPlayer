@@ -106,26 +106,50 @@ struct SilkBackground: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [Silk.hex(0xEAF3FE), Silk.hex(0xC3D9F8), Silk.hex(0xF2F8FF),
-                         Silk.hex(0xB4CFF5), Silk.hex(0xEEF5FE)],
+                colors: [Silk.hex(0xDFEEFC), Silk.hex(0xAECDF6), Silk.hex(0xEEF6FF),
+                         Silk.hex(0x9DC0F2), Silk.hex(0xE6F1FD)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
             if !reduceTransparency {
                 RadialGradient(
-                    colors: [Color.white.opacity(0.9), .clear],
-                    center: UnitPoint(x: 0.16, y: 0.04),
+                    colors: [Color.white.opacity(0.95), .clear],
+                    center: UnitPoint(x: 0.14, y: 0.04),
                     startRadius: 0, endRadius: 430
                 )
                 RadialGradient(
-                    colors: [Silk.hex(0x6EA0F0).opacity(0.42), .clear],
-                    center: UnitPoint(x: 0.92, y: 0.26),
+                    colors: [Silk.hex(0x5090EB).opacity(0.5), .clear],
+                    center: UnitPoint(x: 0.92, y: 0.24),
                     startRadius: 0, endRadius: 400
                 )
                 RadialGradient(
-                    colors: [Color.white.opacity(0.8), .clear],
-                    center: UnitPoint(x: 0.24, y: 0.94),
+                    colors: [Color.white.opacity(0.9), .clear],
+                    center: UnitPoint(x: 0.22, y: 0.9),
                     startRadius: 0, endRadius: 460
+                )
+                RadialGradient(
+                    colors: [Silk.hex(0x6EA5F5).opacity(0.45), .clear],
+                    center: UnitPoint(x: 0.85, y: 0.8),
+                    startRadius: 0, endRadius: 380
+                )
+                // 两道斜向丝绸高光带：光泽在布面上流动的斜纹
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.30),
+                        .init(color: Color.white.opacity(0.5), location: 0.45),
+                        .init(color: .clear, location: 0.58),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.62),
+                        .init(color: Silk.hex(0x78AFFA).opacity(0.32), location: 0.76),
+                        .init(color: .clear, location: 0.88),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
                 )
                 if let tint {
                     RadialGradient(

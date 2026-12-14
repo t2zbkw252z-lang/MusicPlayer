@@ -47,6 +47,7 @@ struct MorphPlayButton: View {
     let action: () -> Void
 
     @State private var pressed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -76,7 +77,7 @@ struct MorphPlayButton: View {
         // 视觉直径不变，触控区不小于 HIG 下限 44
         .frame(width: max(diameter, Theme.minTouch),
                height: max(diameter, Theme.minTouch))
-        .scaleEffect(pressed ? 0.91 : 1)
+        .scaleEffect(pressed && !reduceMotion ? 0.91 : 1)
         .contentShape(Circle())
         .gesture(
             DragGesture(minimumDistance: 0)
@@ -90,7 +91,8 @@ struct MorphPlayButton: View {
                     action()
                 }
         )
-        .animation(.crisp, value: isPlaying)
+        // Reduce Motion：图标直接切换，不形变
+        .animation(reduceMotion ? nil : .crisp, value: isPlaying)
         .accessibilityLabel(isPlaying ? "暂停" : "播放")
         .accessibilityAddTraits(.isButton)
     }
@@ -135,6 +137,7 @@ struct HeartLikeButton: View {
     @State private var heartScale: CGFloat = 1
     @State private var ring: CGFloat = 0
     @State private var shownLiked: Bool? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isLiked: Bool { shownLiked ?? liked }
 
@@ -167,6 +170,11 @@ struct HeartLikeButton: View {
     }
 
     private func runToggle() {
+        // Reduce Motion：直接切换，不 pop 不扩散光环
+        if reduceMotion {
+            shownLiked = toggle()
+            return
+        }
         Task { @MainActor in
             withAnimation(.easeOut(duration: 0.08)) { heartScale = 0.72 }
             try? await Task.sleep(nanoseconds: 80_000_000)

@@ -3,6 +3,10 @@ import SwiftUI
 /// 歌单详情：封面 + 标题 + 播放全部 + 曲目列表（点歌以整个歌单为队列）
 struct PlaylistDetailView: View {
     let playlist: Playlist
+    /// 流态形变期间隐藏头部封面（hero 层接管，落定后恢复）
+    var artworkHidden: Bool = false
+    /// overlay 呈现时的关闭回调；nil 时走 sheet dismiss
+    var onClose: (() -> Void)? = nil
     @EnvironmentObject private var player: PlayerEngine
     @Environment(\.dismiss) private var dismiss
 
@@ -25,7 +29,7 @@ struct PlaylistDetailView: View {
         }
         .overlay(alignment: .topTrailing) {
             Button {
-                dismiss()
+                if let onClose { onClose() } else { dismiss() }
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 13, weight: .bold))
@@ -99,6 +103,7 @@ struct PlaylistDetailView: View {
                 .stroke(Theme.hairline, lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.14), radius: 14, y: 7)
+        .opacity(artworkHidden ? 0 : 1)
         .accessibilityHidden(true)
     }
 

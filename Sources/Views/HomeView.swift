@@ -21,6 +21,10 @@ struct HomeView: View {
     @State private var kugouTop: SectionState<[Track]> = .loading
     @State private var openedPlaylist: Playlist?
     @State private var started = false
+    /// 卡片流态形变：歌单卡封面 → 详情头部（FluidCardMorph 引擎）
+    @State private var morphEngine = FluidMorphEngine()
+    @State private var cardFrames: [String: CGRect] = [:]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 32
     @ScaledMetric(relativeTo: .footnote) private var dateSize: CGFloat = 13
@@ -28,12 +32,26 @@ struct HomeView: View {
     @ScaledMetric(relativeTo: .footnote) private var moreSize: CGFloat = 13
 
     var body: some View {
+        ZStack {
+            scrollContent
+            if let openedPlaylist {
+                playlistMorphOverlay(openedPlaylist)
+                    .accessibilityAddTraits(.isModal)
+                    .transition(.opacity)
+                    .zIndex(2)
+            }
+        }
+        .animation(reduceMotion ? .easeInOut(duration: 0.25) : nil,
+                   value: openedPlaylist?.id)
+    }
+
+    private var scrollContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 header
                 libraryEntry
                 playlistSection
-                chartSection(title: "热歌榜", subtitle: "网易云", state: hot) { await loadHot() }
+                chartSection(title: "热歌榜", subtitle: "网易云", state: hot, flamePlayAll: true) { await loadHot() }
                 newSongsSection
                 chartSection(title: "QQ 热歌榜", subtitle: "QQ 音乐", state: qqHot) { await loadQQHot() }
                 chartSection(title: "酷狗 TOP500", subtitle: "酷狗", state: kugouTop) { await loadKugouTop() }
@@ -49,10 +67,57 @@ struct HomeView: View {
             seedFromCache()
             await loadAll()
         }
-        .sheet(item: $openedPlaylist) { playlist in
-            PlaylistDetailView(playlist: playlist)
-                .environmentObject(player)
-                .presentationDragIndicator(.visible)
+    }
+
+    // MARK: - 歌单卡流态形变（封面 hero：卡片 → 详情头部）
+
+    private func openPlaylist(_ playlist: Playlist) {
+        openedPlaylist = playlist
+        morphEngine.open(reduceMotion: reduceMotion)
+    }
+
+    private func closePlaylist() {
+        morphEngine.close(reduceMotion: reduceMotion)
+        if reduceMotion { openedPlaylist = nil }
+    }
+
+    private func playlistMorphOverlay(_ playlist: Playlist) -> some View {
+        GeometryReader { geo in
+            let origin = geo.frame(in: .global).origin
+            // 详情头部封面位置（与 PlaylistDetailView.header 的
+            // padding .horizontal 20 / .top 26 / 116×116 对齐）
+            let toFrame = CGRect(x: 20, y: 26, width: 116, height: 116)
+            let fromGlobal = cardFrames[playlist.id] ?? toFrame
+            let fromFrame = fromGlobal.offsetBy(dx: -origin.x, dy: -origin.y)
+
+            TimelineView(.animation(minimumInterval: nil,
+                                    paused: morphEngine.settled)) { context in
+                ZStack {
+                    PlaylistDetailView(
+                        playlist: playlist,
+                        artworkHidden: !(morphEngine.isOpen && morphEngine.settled),
+                        onClose: closePlaylist
+                    )
+                    .environmentObject(player)
+                    .opacity(min(1, max(0, morphEngine.sContent.x)))
+                    .offset(y: CGFloat(1 - morphEngine.sRows.x) * 26)
+
+                    FluidHeroArtwork(
+                        artworkURL: playlist.artworkURL,
+                        from: fromFrame,
+                        to: toFrame,
+                        fromCorner: 18,
+                        toCorner: 20,
+                        engine: morphEngine
+                    )
+                }
+                .onChange(of: context.date) { _, date in
+                    morphEngine.step(now: date.timeIntervalSinceReferenceDate)
+                    if morphEngine.closedAndSettled {
+                        openedPlaylist = nil
+                    }
+                }
+            }
         }
     }
 
@@ -146,8 +211,12 @@ struct HomeView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(list) { playlist in
-                            PlaylistCard(playlist: playlist) {
-                                openedPlaylist = playlist
+                            PlaylistCard(
+                                playlist: playlist,
+                                artworkHidden: openedPlaylist?.id == playlist.id,
+                                onFrame: { cardFrames[playlist.id] = $0 }
+                            ) {
+                                openPlaylist(playlist)
                             }
                         }
                     }
@@ -193,6 +262,7 @@ struct HomeView: View {
         title: String,
         subtitle: String,
         state: SectionState<[Track]>,
+        flamePlayAll: Bool = false,
         retry: @escaping () async -> Void
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -200,20 +270,33 @@ struct HomeView: View {
                 sectionHeader(title: title, subtitle: subtitle)
                 Spacer()
                 if case .loaded(let list) = state, !list.isEmpty {
-                    Button {
-                        if let first = list.first { player.play(first, in: list) }
-                    } label: {
-                        Label("播放全部", systemImage: "play.fill")
-                            .font(.system(size: moreSize, weight: .semibold))
-                            .foregroundStyle(Theme.onAccent)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: Theme.minTouch)
-                            .background(Theme.accent, in: Capsule())
+                    if flamePlayAll {
+                        // 熔岩火焰按钮：火焰向上溢出绘制（不拦截触摸），
+                        // 布局只占按钮本身 168×50，标题行不塌
+                        EmberPillButton(
+                            title: "播放全部",
+                            size: CGSize(width: 168, height: 50)
+                        ) {
+                            if let first = list.first { player.play(first, in: list) }
+                        }
+                        .accessibilityLabel("播放全部\(title)")
+                    } else {
+                        Button {
+                            if let first = list.first { player.play(first, in: list) }
+                        } label: {
+                            Label("播放全部", systemImage: "play.fill")
+                                .font(.system(size: moreSize, weight: .semibold))
+                                .foregroundStyle(Theme.onAccent)
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: Theme.minTouch)
+                                .background(Theme.accent, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("播放全部\(title)")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("播放全部\(title)")
                 }
             }
+            .zIndex(1)
             switch state {
             case .loading:
                 sectionLoading
@@ -363,6 +446,10 @@ struct HomeView: View {
 
 private struct PlaylistCard: View {
     let playlist: Playlist
+    /// 形变打开期间隐藏原封面（hero 层接管，避免双层）
+    var artworkHidden: Bool = false
+    /// 上报封面全局 frame，供流态形变起点
+    var onFrame: (CGRect) -> Void = { _ in }
     var onTap: () -> Void
 
     @ScaledMetric(relativeTo: .body) private var cardSize: CGFloat = 132
@@ -426,6 +513,16 @@ private struct PlaylistCard: View {
                 .stroke(Theme.hairline, lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.10), radius: 10, y: 5)
+        .opacity(artworkHidden ? 0 : 1)
+        .background(
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { onFrame(geo.frame(in: .global)) }
+                    .onChange(of: geo.frame(in: .global)) { _, frame in
+                        onFrame(frame)
+                    }
+            }
+        )
         .accessibilityHidden(true)
     }
 }
