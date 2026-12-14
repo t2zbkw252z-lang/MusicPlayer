@@ -133,7 +133,8 @@ struct FluidHeroArtwork: View {
             RoundedRectangle(cornerRadius: corner, style: .continuous)
                 .stroke(Theme.hairline, lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.16), radius: 16, y: 8)
+        // 阴影与详情头部真实封面一致，落定接管时不跳
+        .shadow(color: .black.opacity(0.14), radius: 14, y: 7)
         .position(x: frame.midX, y: frame.midY)
         .opacity(settledOpen ? 0 : 1)
         .allowsHitTesting(false)

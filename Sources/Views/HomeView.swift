@@ -105,16 +105,26 @@ struct HomeView: View {
             TimelineView(.animation(minimumInterval: nil,
                                     paused: morphSettled)) { context in
                 ZStack {
+                    // 不透明底：比内容先到位（sContent×3 快速拉满），
+                    // 形变全程首页不透出，列表行不与首页行叠影；
+                    // 关闭时内容先淡走、底最后才透，同样干净。
+                    // contentShape 吞掉触摸，首页滚动不被穿透触发。
+                    CanvasBackground()
+                        .opacity(min(1, max(0, morphEngine.sContent.x * 3)))
+                        .contentShape(Rectangle())
+
                     PlaylistDetailView(
                         playlist: playlist,
                         artworkHidden: !(morphEngine.isOpen && morphSettled),
                         // 详情在底栏/MiniPlayer 之下，列表底部留白避开遮挡
                         bottomInset: player.current != nil ? 150 : 96,
+                        // 只让列表内容上浮，头部不动：hero 落点与头部
+                        // 封面槽位全程严格对齐，不浮在列表上错位
+                        contentOffsetY: CGFloat(1 - morphEngine.sRows.x) * 26,
                         onClose: closePlaylist
                     )
                     .environmentObject(player)
                     .opacity(min(1, max(0, morphEngine.sContent.x)))
-                    .offset(y: CGFloat(1 - morphEngine.sRows.x) * 26)
 
                     FluidHeroArtwork(
                         artworkURL: playlist.artworkURL,

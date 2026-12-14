@@ -8,6 +8,8 @@ struct PlaylistDetailView: View {
     /// 列表底部留白：overlay 呈现时详情在 MiniPlayer/底栏之下，
     /// 留足空间让最后几行能滚出遮挡区
     var bottomInset: CGFloat = 28
+    /// 流态形变时列表内容的上浮偏移（头部不偏移，hero 落点才对得齐）
+    var contentOffsetY: CGFloat = 0
     /// overlay 呈现时的关闭回调；nil 时走 sheet dismiss
     var onClose: (() -> Void)? = nil
     @EnvironmentObject private var player: PlayerEngine
@@ -28,6 +30,7 @@ struct PlaylistDetailView: View {
             VStack(spacing: 0) {
                 header
                 content
+                    .offset(y: contentOffsetY)
             }
         }
         .overlay(alignment: .topTrailing) {

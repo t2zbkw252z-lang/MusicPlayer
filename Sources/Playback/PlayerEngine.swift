@@ -42,6 +42,10 @@ final class PlayerEngine: ObservableObject {
     private var index = 0
     private var loadTask: Task<Void, Never>?
     private var statusObserver: NSKeyValueObservation?
+    private var durationObserver: NSKeyValueObservation?
+    /// 当前曲目真正装入播放器的 item；取址期间旧 item 的时间/时长
+    /// 不得串到新曲目上（进度 0:00 不动、总时长显示上一首的根因）
+    private var activeItemID: ObjectIdentifier?
     /// 队列连播时连续自动跳过的首数，防止整队播不了时无限循环
     private var autoSkipAttempts = 0
     /// 地址已拿到但 AVPlayer 实际播放失败时，换候选重试的次数
@@ -66,11 +70,13 @@ final class PlayerEngine: ObservableObject {
         ) { [weak self] time in
             Task { @MainActor in
                 guard let self else { return }
+                // 只认当前曲目的 item：换歌取址期间旧 item 还在播放器里，
+                // 它的 currentTime/duration 不能写到新曲目上
+                guard let item = self.player.currentItem,
+                      ObjectIdentifier(item) == self.activeItemID else { return }
                 self.currentTime = time.seconds.isFinite ? max(0, time.seconds) : 0
-                if let item = self.player.currentItem {
-                    let d = item.duration.seconds
-                    if d.isFinite && d > 0 { self.duration = d }
-                }
+                let d = item.duration.seconds
+                if d.isFinite && d > 0 { self.duration = d }
                 if self.isPlaying, let current = self.current {
                     ListeningStats.shared.addSeconds(0.5, track: current)
                 }
@@ -92,11 +98,17 @@ final class PlayerEngine: ObservableObject {
 
     func play(_ track: Track, in list: [Track]? = nil) {
         if let list, !list.isEmpty {
+            // 队列就是当前列表、顺序与列表一致，从点的那首开始播。
+            // （旧逻辑把所点曲目与队首 swapAt，队列顺序被打乱。）
             var q = list
-            if shuffle, q.count > 1 { q.shuffle() }
-            if let i = q.firstIndex(of: track), i != 0 { q.swapAt(0, i) }
+            let i = q.firstIndex(of: track) ?? 0
+            if shuffle, q.count > 1 {
+                // 随机只打乱所点曲目之后的部分，当前曲与已播顺序不动
+                let tail = Array(q[(i + 1)...]).shuffled()
+                q = Array(q[...i]) + tail
+            }
             queue = q
-            index = q.firstIndex(of: track) ?? 0
+            index = i
         } else if let i = queue.firstIndex(of: track) {
             index = i
         } else {
@@ -220,6 +232,13 @@ final class PlayerEngine: ObservableObject {
         sourceNotice = nil
         currentTime = 0
         duration = track.duration ?? 0
+        // 点歌即停旧歌：取址/换源期间不让旧 item 继续播，
+        // 也不让它的进度串到新曲目
+        player.pause()
+        isPlaying = false
+        activeItemID = nil
+        durationObserver?.invalidate()
+        durationObserver = nil
         syncLiveActivity(force: true)
 
         let quality = AppConfig.qqQuality
@@ -236,6 +255,11 @@ final class PlayerEngine: ObservableObject {
                 if Task.isCancelled { return }
                 self.triedCandidateIDs.insert(resolved.candidate.id)
                 self.sourceNotice = resolved.switchedSource ? "已换源播放" : nil
+                // 总时长先用实际播放版本（换源候选）的时长，
+                // 流的真实 duration 到位后再由 KVO/异步加载校正
+                if let d = resolved.candidate.duration, d > 0 {
+                    self.duration = d
+                }
 
                 let item: AVPlayerItem
                 switch resolved.source {
@@ -254,7 +278,9 @@ final class PlayerEngine: ObservableObject {
                 }
 
                 self.player.replaceCurrentItem(with: item)
+                self.activeItemID = ObjectIdentifier(item)
                 self.observeItemFailure(item, track: track)
+                self.observeItemDuration(item, track: track)
                 self.player.play()
                 self.isPlaying = true
                 ListeningStats.shared.recordPlay(track)
@@ -282,6 +308,41 @@ final class PlayerEngine: ObservableObject {
                     self.load(track, reason: .playbackRetry)
                 } else {
                     self.handleLoadFailure(track)
+                }
+            }
+        }
+    }
+
+    /// 总时长以实际播放流为准：item.duration 一开始常为 indefinite，
+    /// 元数据时长又可能与流不一致（显示 -5:16 后跳 -4:52 的根因）。
+    /// KVO 盯 duration 变化 + 主动异步加载 asset duration，双通道校正。
+    private func observeItemDuration(_ item: AVPlayerItem, track: Track) {
+        durationObserver?.invalidate()
+        durationObserver = item.observe(\.duration, options: [.initial, .new]) { [weak self] item, _ in
+            let d = item.duration.seconds
+            guard d.isFinite, d > 0 else { return }
+            Task { @MainActor in
+                guard let self, self.current?.id == track.id,
+                      ObjectIdentifier(item) == self.activeItemID else { return }
+                if abs(self.duration - d) > 0.5 {
+                    self.duration = d
+                    self.pushNowPlaying()
+                    self.syncLiveActivity(force: true)
+                }
+            }
+        }
+        let asset = item.asset
+        Task { [weak self] in
+            guard let loaded = try? await asset.load(.duration) else { return }
+            let d = loaded.seconds
+            guard d.isFinite, d > 0 else { return }
+            await MainActor.run {
+                guard let self, self.current?.id == track.id,
+                      ObjectIdentifier(item) == self.activeItemID else { return }
+                if abs(self.duration - d) > 0.5 {
+                    self.duration = d
+                    self.pushNowPlaying()
+                    self.syncLiveActivity(force: true)
                 }
             }
         }

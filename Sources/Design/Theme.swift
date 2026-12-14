@@ -166,13 +166,15 @@ struct SectionTitle: View {
 struct EmptyStateView: View {
     let title: String
     let message: String
+    /// 紧凑版：唱片缩小、上下留白收紧（搜索页键盘弹起等矮视口）
+    var compact: Bool = false
 
     @ScaledMetric(relativeTo: .headline) private var titleSize: CGFloat = 17
     @ScaledMetric(relativeTo: .footnote) private var messageSize: CGFloat = 13
 
     var body: some View {
         VStack(spacing: 14) {
-            VinylDisc(artworkURL: nil, size: 92, dimmed: true)
+            VinylDisc(artworkURL: nil, size: compact ? 64 : 92, dimmed: true)
                 .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: titleSize, weight: .semibold, design: .rounded))
@@ -185,7 +187,7 @@ struct EmptyStateView: View {
                 .lineSpacing(3)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 44)
+        .padding(.vertical, compact ? 18 : 44)
         .padding(.horizontal, 32)
     }
 }

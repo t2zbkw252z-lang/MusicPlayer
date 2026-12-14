@@ -137,6 +137,8 @@ struct SilkBackground: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     private var dark: Bool { colorScheme == .dark }
 
@@ -149,13 +151,28 @@ struct SilkBackground: View {
         return (h, s)
     }
 
-    private func tone(_ satScale: CGFloat, _ lightB: CGFloat, _ darkB: CGFloat) -> Color {
+    private func tone(_ satScale: CGFloat, _ lightB: CGFloat, _ darkB: CGFloat,
+                      hueShift: CGFloat = 0) -> Color {
         let (h, s) = hueSat
         // 饱和度随封面走但钳制：浅色不荧光、深色不灰暗
         let sat = dark
             ? min(0.72, max(0.38, s * satScale))
             : min(0.55, max(0.10, s * satScale))
-        return Color(hue: h, saturation: sat, brightness: dark ? darkB : lightB)
+        var hue = h + hueShift
+        if hue > 1 { hue -= 1 }
+        if hue < 0 { hue += 1 }
+        return Color(hue: hue, saturation: sat, brightness: dark ? darkB : lightB)
+    }
+
+    /// 流体层调色板（deep/main/ice/counter）：与丝绸渐变同色系，
+    /// 浅色明亮澄澈、深色深色辉光；无 tint 时 hueSat 已回退浅蓝
+    private var auroraPalette: [Color] {
+        [
+            tone(0.9, 0.90, 0.32),
+            tone(1.15, 0.84, 0.66),
+            dark ? tone(0.45, 1, 0.88) : Color.white,
+            tone(0.8, 0.92, 0.45, hueShift: 0.055),
+        ]
     }
 
     /// 五段丝绸渐变：明暗交替出布面起伏
@@ -200,6 +217,22 @@ struct SilkBackground: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
+            if !reduceTransparency {
+                // 流体动态层：活的丝绸。颜色随歌、明暗随系统，
+                // 不抢触摸；页面不可见/App 非活跃暂停，
+                // Reduce Motion 静止一帧（见 FluidAuroraBackground）
+                FluidAuroraBackground(
+                    palette: auroraPalette,
+                    dark: dark,
+                    seed: seed,
+                    active: scenePhase == .active,
+                    reduceMotion: reduceMotion
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             if !reduceTransparency {
                 RadialGradient(
                     colors: [highlight.opacity(dark ? 0.38 : 0.95), .clear],
