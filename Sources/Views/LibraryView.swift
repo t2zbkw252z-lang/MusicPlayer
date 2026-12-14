@@ -71,7 +71,7 @@ struct LibraryView: View {
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
-                .refreshable { library.refresh() }
+                .refreshable { await MainActor.run { library.refresh() } }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .mpImportMusic)) { _ in

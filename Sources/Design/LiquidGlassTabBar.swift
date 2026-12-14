@@ -57,7 +57,7 @@ struct LiquidGlassTabBar: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(tab.title)
                 .accessibilityValue(index == selection ? "已选中" : "")
-                .accessibilityAddTraits(index == selection ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAddTraits(index == selection ? AccessibilityTraits([.isButton, .isSelected]) : .isButton)
             }
 
             // 右侧圆钮：搜索。点按进搜索页，长按展开快捷抽屉
@@ -89,7 +89,7 @@ struct LiquidGlassTabBar: View {
                 )
                 .accessibilityLabel("搜索")
                 .accessibilityHint("长按打开快捷动作")
-                .accessibilityAddTraits(searchSelected ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAddTraits(searchSelected ? AccessibilityTraits([.isButton, .isSelected]) : .isButton)
         }
         .padding(.horizontal, FV.Space.sm)
         .padding(.top, 11)

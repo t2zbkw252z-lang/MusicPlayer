@@ -64,7 +64,7 @@ struct SettingsView: View {
                 .presentationCornerRadius(FV.Radius.picture)
                 .presentationBackground { FVGround() }
         }
-        .onChange(of: qqCookie) { _ in
+        .onChange(of: qqCookie) { _, _ in
             QQMediaLoader.shared.clearCache()
             refreshCache()
         }
@@ -140,6 +140,16 @@ struct SettingsView: View {
                     .font(FV.font(captionFontSize))
                     .foregroundStyle(FV.textSecondary)
 
+                accountRows
+                FVHairline(inset: 0)
+                qualityPicker
+                cookieDisclosure
+            }
+        }
+    }
+
+    private var accountRows: some View {
+        VStack(alignment: .leading, spacing: 14) {
                 accountRow(
                     provider: .qq,
                     loggedIn: AppConfig.qqLoggedIn,
@@ -165,7 +175,11 @@ struct SettingsView: View {
                     logout: { kugouCookie = ""; kugouNickname = "" }
                 )
 
-                FVHairline(inset: 0)
+        }
+    }
+
+    private var qualityPicker: some View {
+        VStack(alignment: .leading, spacing: 14) {
                 SectionTitle(text: "QQ 音质")
                 HStack(spacing: 4) {
                     ForEach(QQQuality.allCases) { quality in
@@ -186,7 +200,10 @@ struct SettingsView: View {
                 }
                 .padding(4)
                 .background(FV.veil, in: Capsule())
+        }
+    }
 
+    private var cookieDisclosure: some View {
                 DisclosureGroup {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("扫码登不上时，可以手动粘贴 Cookie 兜底。")
@@ -213,8 +230,6 @@ struct SettingsView: View {
                         .foregroundStyle(FV.textSecondary)
                 }
                 .tint(FV.text)
-            }
-        }
     }
 
     private func accountRow(provider: LoginProvider, loggedIn: Bool, detail: String,

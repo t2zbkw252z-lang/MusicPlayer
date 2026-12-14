@@ -78,26 +78,7 @@ struct RootView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 10) {
-                if player.current != nil {
-                    MiniPlayer { showNowPlaying = true }
-                        .padding(.horizontal, 16)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-                LiquidGlassTabBar(
-                    selection: Binding(
-                        get: { Self.barTabs.firstIndex(of: tab) ?? -1 },
-                        set: { if Self.barTabs.indices.contains($0) { tab = Self.barTabs[$0] } }
-                    ),
-                    drawerOpen: $drawerOpen,
-                    tabs: Self.barTabs.map { (icon: $0.icon, title: $0.title) },
-                    tiles: Self.drawerTiles,
-                    onTile: handleTile,
-                    searchSelected: tab == .search,
-                    onSearch: { tab = .search }
-                )
-            }
-            .animation(FV.Motion.enter, value: player.current?.id)
+            bottomStack
         }
         .sheet(isPresented: $showNowPlaying) {
             NowPlayingView()
@@ -119,6 +100,29 @@ struct RootView: View {
             Text(player.errorMessage ?? "")
         }
         .tint(FV.text)
+    }
+
+    private var bottomStack: some View {
+        VStack(spacing: 10) {
+            if player.current != nil {
+                MiniPlayer { showNowPlaying = true }
+                    .padding(.horizontal, 16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            LiquidGlassTabBar(
+                selection: Binding(
+                    get: { Self.barTabs.firstIndex(of: tab) ?? -1 },
+                    set: { if Self.barTabs.indices.contains($0) { tab = Self.barTabs[$0] } }
+                ),
+                drawerOpen: $drawerOpen,
+                tabs: Self.barTabs.map { (icon: $0.icon, title: $0.title) },
+                tiles: Self.drawerTiles,
+                onTile: handleTile,
+                searchSelected: tab == .search,
+                onSearch: { tab = .search }
+            )
+        }
+        .animation(FV.Motion.enter, value: player.current?.id)
     }
 
     /// 底栏四 tab；本地从首页卡片进，搜索是右侧圆钮

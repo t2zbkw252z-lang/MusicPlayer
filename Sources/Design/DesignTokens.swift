@@ -244,9 +244,9 @@ struct LaurelSpray: View {
             for i in 0..<nodes {
                 let t = Double(i) / Double(nodes - 1)
                 let angle = (180.0 + 57.0 - 114.0 * t) * Double.pi / 180
-                let p = CGPoint(x: center.x + r * cos(angle),
-                                y: center.y + r * sin(angle))
-                let shrink = 1.0 - 0.35 * t
+                let p = CGPoint(x: center.x + r * CGFloat(cos(angle)),
+                                y: center.y + r * CGFloat(sin(angle)))
+                let shrink = CGFloat(1.0 - 0.35 * t)
                 // 行进方向（沿弧向上）
                 let travel = angle + Double.pi / 2
                 leaf(&ctx, at: p, direction: travel - 40 * Double.pi / 180,
@@ -266,7 +266,7 @@ struct LaurelSpray: View {
     /// 一片杏仁叶：两头尖、中间最宽（宽 ≈ 长的 38%）
     private func leaf(_ ctx: inout GraphicsContext, at base: CGPoint,
                       direction: Double, length: CGFloat) {
-        let dir = CGPoint(x: cos(direction), y: sin(direction))
+        let dir = CGPoint(x: CGFloat(cos(direction)), y: CGFloat(sin(direction)))
         let perp = CGPoint(x: -dir.y, y: dir.x)
         let tip = CGPoint(x: base.x + dir.x * length, y: base.y + dir.y * length)
         let mid = CGPoint(x: base.x + dir.x * length * 0.5,

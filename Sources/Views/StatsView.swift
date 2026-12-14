@@ -93,6 +93,13 @@ struct StatsView: View {
                 SectionTitle(text: "最常听的歌")
                 let maxSeconds = stats.topTracks.first?.seconds ?? 1
                 ForEach(Array(stats.topTracks.enumerated()), id: \.offset) { index, entry in
+                    topTrackRow(index: index, entry: entry, maxSeconds: maxSeconds)
+                }
+            }
+        }
+    }
+
+    private func topTrackRow(index: Int, entry: ListeningStats.Entry, maxSeconds: Double) -> some View {
                     VStack(spacing: 6) {
                         HStack(spacing: 10) {
                             Text("\(index + 1)")
@@ -131,9 +138,6 @@ struct StatsView: View {
                         .frame(height: 6)
                         .padding(.leading, 32)
                     }
-                }
-            }
-        }
     }
 
     private var topArtistsCard: some View {

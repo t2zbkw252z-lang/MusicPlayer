@@ -106,7 +106,7 @@ struct SearchView: View {
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .padding(.top, 8)
-                .refreshable { run() }
+                .refreshable { await MainActor.run { run() } }
             }
         }
         .onAppear {

@@ -37,6 +37,8 @@ final class PlayerEngine: ObservableObject {
     private var injectors: [ObjectIdentifier: HeaderInjector] = [:]
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
+    private var interruptionObserver: NSObjectProtocol?
+    private var routeChangeObserver: NSObjectProtocol?
     private var index = 0
     private var loadTask: Task<Void, Never>?
     private var statusObserver: NSKeyValueObservation?
@@ -78,32 +80,36 @@ final class PlayerEngine: ObservableObject {
         }
 
         // 电话 / Siri 打断：暂停，打断结束且系统允许时自动续播
-        NotificationCenter.default.addObserver(
+        interruptionObserver = NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification,
             object: nil,
             queue: .main
         ) { [weak self] note in
-            Task { @MainActor in self?.handleInterruption(note) }
+            let typeRaw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let optionsRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            Task { @MainActor in
+                self?.handleInterruption(typeRaw: typeRaw, optionsRaw: optionsRaw)
+            }
         }
         // 耳机拔出 / 蓝牙断开：暂停，不外放
-        NotificationCenter.default.addObserver(
+        routeChangeObserver = NotificationCenter.default.addObserver(
             forName: AVAudioSession.routeChangeNotification,
             object: nil,
             queue: .main
         ) { [weak self] note in
-            Task { @MainActor in self?.handleRouteChange(note) }
+            let reasonRaw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            Task { @MainActor in self?.handleRouteChange(reasonRaw: reasonRaw) }
         }
     }
 
-    private func handleInterruption(_ note: Notification) {
-        guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+    private func handleInterruption(typeRaw: UInt?, optionsRaw: UInt) {
+        guard let raw = typeRaw,
               let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
         switch type {
         case .began:
             wasPlayingBeforeInterruption = isPlaying
             if isPlaying { pause() }
         case .ended:
-            let optionsRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
             let options = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
             if wasPlayingBeforeInterruption, options.contains(.shouldResume) {
                 resume()
@@ -114,8 +120,8 @@ final class PlayerEngine: ObservableObject {
         }
     }
 
-    private func handleRouteChange(_ note: Notification) {
-        guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+    private func handleRouteChange(reasonRaw: UInt?) {
+        guard let raw = reasonRaw,
               let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
         if reason == .oldDeviceUnavailable, isPlaying {
             pause()
