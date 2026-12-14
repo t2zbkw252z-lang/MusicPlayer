@@ -60,11 +60,11 @@ return primary
 static func score(_ track: Track) -> Int {
 switch track.source {
 case.qq:
-return AppConfig.qqLoggedIn? 100: 60
+return AppConfig.qqLoggedIn ? 100: 60
 case.netease:
-return AppConfig.neteaseLoggedIn? 95: 70
+return AppConfig.neteaseLoggedIn ? 95: 70
 case.kugou:
-return AppConfig.kugouLoggedIn? 90: 65
+return AppConfig.kugouLoggedIn ? 90: 65
 case.audius,.jamendo,.archive:
 return 30
 case.local:
