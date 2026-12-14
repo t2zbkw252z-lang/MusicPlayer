@@ -55,20 +55,36 @@ struct RootView: View {
     @ScaledMetric(relativeTo: .footnote) private var toastFontSize: CGFloat = 13
 
     var body: some View {
-        ZStack {
-            CanvasBackground()
-
-            Group {
-                switch tab {
-                case .home: HomeView(onOpenLibrary: { tab = .library })
-                case .library: LibraryView()
-                case .search: SearchView()
-                case .queue: QueueView()
-                case .stats: StatsView()
-                case .settings: SettingsView()
-                }
+        // 背景走 .background 而不是 ZStack 子视图：CanvasBackground
+        // 内部 ignoresSafeArea，作为 ZStack 子视图会把整个 ZStack
+        // 撑满屏，内容跟着顶进状态栏与时间/灵动岛重叠；
+        // 作 background 只扩背景本身，内容留在 safe area 内。
+        Group {
+            switch tab {
+            case .home: HomeView(onOpenLibrary: { tab = .library })
+            case .library: LibraryView()
+            case .search: SearchView()
+            case .queue: QueueView()
+            case .stats: StatsView()
+            case .settings: SettingsView()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { CanvasBackground() }
+        .overlay(alignment: .top) {
+            // 状态栏区渐变遮罩：滚动内容在 safe area 边缘收口时
+            // 与状态栏之间有一层画布色过渡，不叠影（深浅模式同色系）
+            GeometryReader { geo in
+                LinearGradient(
+                    colors: [Theme.canvas.opacity(0.92), Theme.canvas.opacity(0)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: geo.safeAreaInsets.top + 16)
+            }
+            .ignoresSafeArea(.container, edges: .top)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
         .overlay {
             if drawerOpen {

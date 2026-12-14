@@ -371,9 +371,7 @@ struct CookieGuideView: View {
     @ScaledMetric(relativeTo: .caption) private var monoFontSize: CGFloat = 12.5
 
     var body: some View {
-        ZStack {
-            CanvasBackground()
-            ScrollView {
+        ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
                         Text("抓 QQ 音乐 Cookie")
@@ -426,9 +424,10 @@ struct CookieGuideView: View {
                         }
                     }
                 }
-                .padding(20)
-            }
+            .padding(20)
         }
+        // 背景走 .background，作 ZStack 子视图会撑满屏顶进状态栏
+        .background { CanvasBackground() }
     }
 
     private func step(_ number: Int, _ text: String) -> some View {

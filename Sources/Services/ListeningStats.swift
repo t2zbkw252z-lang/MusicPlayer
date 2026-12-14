@@ -19,6 +19,9 @@ final class ListeningStats: ObservableObject {
     @Published private(set) var totalSeconds: Double = 0
     @Published private(set) var todaySeconds: Double = 0
     @Published private(set) var totalPlays: Int = 0
+    /// 按日 × 来源的聆听秒数（"yyyy-MM-dd" → 来源 → 秒），统计页柱状图用。
+    /// 从加入此字段起真实累积；旧数据只有今日秒数可种子导入，不造历史。
+    @Published private(set) var dailySeconds: [String: [String: Double]] = [:]
 
     private var todayKey: String = ""
     private var lastSave = Date.distantPast
@@ -34,6 +37,7 @@ final class ListeningStats: ObservableObject {
         var todaySeconds: Double
         var todayKey: String
         var totalPlays: Int
+        var dailySeconds: [String: [String: Double]]?
     }
 
     private init() {
@@ -62,6 +66,7 @@ final class ListeningStats: ObservableObject {
         rollDayIfNeeded()
         totalSeconds += seconds
         todaySeconds += seconds
+        dailySeconds[todayKey, default: [:]][track.sourceLabel, default: 0] += seconds
         if var entry = entries[track.id] {
             entry.seconds += seconds
             entries[track.id] = entry
@@ -74,6 +79,7 @@ final class ListeningStats: ObservableObject {
         totalSeconds = 0
         todaySeconds = 0
         totalPlays = 0
+        dailySeconds = [:]
         save(force: true)
     }
 
@@ -111,7 +117,7 @@ final class ListeningStats: ObservableObject {
         }
     }
 
-    private static func dayKey(_ date: Date) -> String {
+    static func dayKey(_ date: Date) -> String {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: date)
@@ -127,6 +133,12 @@ final class ListeningStats: ObservableObject {
         if snap.todayKey == todayKey {
             todaySeconds = snap.todaySeconds
         }
+        dailySeconds = snap.dailySeconds ?? [:]
+        // 旧存档没有按日记录：把已知的今日秒数种子导入今天，
+        // 来源未知记「其他」；过去的日子保持真实空白，不造数据。
+        if dailySeconds.isEmpty, todaySeconds > 0 {
+            dailySeconds[todayKey] = ["其他": todaySeconds]
+        }
     }
 
     private func save(force: Bool) {
@@ -135,7 +147,8 @@ final class ListeningStats: ObservableObject {
         lastSave = now
         let snap = Snapshot(
             entries: entries, totalSeconds: totalSeconds,
-            todaySeconds: todaySeconds, todayKey: todayKey, totalPlays: totalPlays
+            todaySeconds: todaySeconds, todayKey: todayKey, totalPlays: totalPlays,
+            dailySeconds: dailySeconds
         )
         if let data = try? JSONEncoder().encode(snap) {
             try? data.write(to: fileURL, options: .atomic)

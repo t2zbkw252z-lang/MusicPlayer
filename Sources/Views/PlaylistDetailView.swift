@@ -24,15 +24,15 @@ struct PlaylistDetailView: View {
     @ScaledMetric(relativeTo: .subheadline) private var playSize: CGFloat = 15
 
     var body: some View {
-        ZStack {
-            CanvasBackground()
-
-            VStack(spacing: 0) {
-                header
-                content
-                    .offset(y: contentOffsetY)
-            }
+        // 背景走 .background：作 ZStack 子视图会撑满屏，
+        // 头部封面/关闭钮顶进状态栏（形变落点也随之偏移）
+        VStack(spacing: 0) {
+            header
+            content
+                .offset(y: contentOffsetY)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background { CanvasBackground() }
         .overlay(alignment: .topTrailing) {
             Button {
                 if let onClose { onClose() } else { dismiss() }

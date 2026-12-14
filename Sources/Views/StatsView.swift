@@ -32,6 +32,8 @@ struct StatsView: View {
                         )
                     }
 
+                    chartCard
+
                     if stats.topTracks.isEmpty {
                         GlassCard {
                             EmptyStateView(
@@ -77,6 +79,78 @@ struct StatsView: View {
             }
             .accessibilityElement(children: .combine)
         }
+    }
+
+    /// 聆听时长柱状图：按日 × 来源真实记录分桶（7/30/90 天各 7 柱）。
+    /// 记录从 2.4.7 起累积（今日已听种子导入），过去空白就是空白，不造柱。
+    private var chartCard: some View {
+        GlassCard(padding: 18) {
+            if chartRanges.allSatisfy({ $0.total <= 0 }) {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionTitle(text: "聆听时长")
+                    Text("还没有按日记录，放几首歌，这里会长出柱状图")
+                        .font(.system(size: captionSize))
+                        .foregroundStyle(Theme.ink2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                MiniBarChart(ranges: chartRanges)
+            }
+        }
+    }
+
+    private var chartRanges: [MiniBarRange] {
+        [
+            makeRange(key: "7天", caption: "最近 7 天", days: 7),
+            makeRange(key: "30天", caption: "最近 30 天", days: 30),
+            makeRange(key: "90天", caption: "最近 90 天", days: 90),
+        ]
+    }
+
+    /// 把最近 days 天等分 7 桶，每桶按来源汇总秒数
+    private func makeRange(key: String, caption: String, days: Int) -> MiniBarRange {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let bucketCount = 7
+        var bars: [MiniBar] = []
+        for bucket in 0..<bucketCount {
+            let startOffset = days - (bucket + 1) * days / bucketCount
+            let endOffset = days - bucket * days / bucketCount
+            var bySource: [String: Double] = [:]
+            var firstDay = today
+            for offset in startOffset..<endOffset {
+                guard let day = calendar.date(byAdding: .day, value: -offset, to: today)
+                else { continue }
+                if offset == endOffset - 1 { firstDay = day }
+                let dayKey = ListeningStats.dayKey(day)
+                for (source, seconds) in stats.dailySeconds[dayKey] ?? [:] {
+                    bySource[source, default: 0] += seconds
+                }
+            }
+            let label = days <= 7
+                ? weekdayLabel(firstDay)
+                : monthDayLabel(firstDay)
+            bars.append(MiniBar(
+                axisLabel: label,
+                segments: bySource
+                    .map { MiniBarSegment(name: $0.key, seconds: $0.value) }
+                    .sorted { $0.seconds > $1.seconds }
+            ))
+        }
+        return MiniBarRange(key: key, caption: caption, bars: bars)
+    }
+
+    private func weekdayLabel(_ date: Date) -> String {
+        let symbols = ["日", "一", "二", "三", "四", "五", "六"]
+        let weekday = Calendar.current.component(.weekday, from: date)
+        return symbols[max(0, min(6, weekday - 1))]
+    }
+
+    private func monthDayLabel(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "M/d"
+        return f.string(from: date)
     }
 
     private func smallCard(title: String, value: String, icon: String) -> some View {

@@ -83,9 +83,7 @@ struct QRLoginView: View {
             // 二维码底板随屏宽缩放：小屏不溢出，大屏封顶 260 保证扫码距离
             let plate = min(geo.size.width - 64, 260)
 
-            ZStack {
-                CanvasBackground()
-                VStack(spacing: 20) {
+            VStack(spacing: 20) {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("登录\(provider.title)")
@@ -161,10 +159,12 @@ struct QRLoginView: View {
                         .foregroundStyle(Theme.ink2)
                         .multilineTextAlignment(.center)
 
-                    Spacer()
-                }
-                .padding(20)
+                Spacer()
             }
+            .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // 背景走 .background，作 ZStack 子视图会撑满屏顶进状态栏
+            .background { CanvasBackground() }
         }
         .onAppear { restart() }
         .onDisappear { pollTask?.cancel() }

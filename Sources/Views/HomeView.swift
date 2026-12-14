@@ -108,8 +108,11 @@ struct HomeView: View {
                     // 不透明底：比内容先到位（sContent×3 快速拉满），
                     // 形变全程首页不透出，列表行不与首页行叠影；
                     // 关闭时内容先淡走、底最后才透，同样干净。
+                    // 用纯画布色不用 CanvasBackground：后者 ignoresSafeArea
+                    // 作 ZStack 子视图会撑满屏，详情头部顶进状态栏；
+                    // 柔光由详情自身 background 与 RootView 背景提供。
                     // contentShape 吞掉触摸，首页滚动不被穿透触发。
-                    CanvasBackground()
+                    Theme.canvas
                         .opacity(min(1, max(0, morphEngine.sContent.x * 3)))
                         .contentShape(Rectangle())
 
