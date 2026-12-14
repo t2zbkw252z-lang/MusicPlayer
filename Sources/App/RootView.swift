@@ -117,7 +117,11 @@ struct RootView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: miniBarSpacing) {
                 if player.current != nil {
-                    MiniPlayer { showNowPlaying = true }
+                    MiniPlayer(onTap: { showNowPlaying = true },
+                               onQueue: {
+                                   barIndex = 1
+                                   tab = .queue
+                               })
                         .padding(.horizontal, 16)
                         // 抽屉展开时面板占同一区域，播放框让位淡出
                         .opacity(drawerOpen ? 0 : 1)
@@ -227,23 +231,26 @@ struct RootView: View {
     }
 }
 
+/// 底部播放栏：借鉴 QQ 音乐的白胶囊——方形封面 + 歌名/歌手 +
+/// 上一首/播放/下一首深色图标；配色换黑胶 token（浅色白胶囊、
+/// 深色深胶囊），保留微形变播放键、进度细线、已换源小字。
 struct MiniPlayer: View {
     @EnvironmentObject private var player: PlayerEngine
     var onTap: () -> Void
+    /// 点队列钮跳队列 tab，不打断播放
+    var onQueue: () -> Void = {}
 
     @State private var tint: Color? = nil
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = 14
-    @ScaledMetric(relativeTo: .caption) private var subtitleSize: CGFloat = 12
+    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = 15
+    @ScaledMetric(relativeTo: .caption) private var subtitleSize: CGFloat = 12.5
 
     var body: some View {
-        HStack(spacing: 12) {
-            SpinningVinyl(
-                artworkURL: player.current?.artworkURL,
-                size: 44,
-                spinning: player.isPlaying
-            )
-            .accessibilityHidden(true)
+        HStack(spacing: 11) {
+            cover
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(player.current?.title ?? "")
@@ -257,52 +264,61 @@ struct MiniPlayer: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            Spacer(minLength: 4)
+            HStack(spacing: 0) {
+                PressDeform(label: "上一首", action: { player.previous() }) {
+                    Image(systemName: "backward.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 36, height: Theme.minTouch)
+                }
 
-            if player.isLoading {
-                ProgressView()
-                    .tint(Theme.accent)
-                    .scaleEffect(0.85)
+                MorphPlayButton(
+                    isPlaying: player.isPlaying,
+                    isLoading: player.isLoading,
+                    diameter: 40,
+                    glyph: 19,
+                    filled: false
+                ) { player.toggle() }
+
+                PressDeform(label: "下一首", action: { player.next() }) {
+                    Image(systemName: "forward.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 36, height: Theme.minTouch)
+                }
+
+                PressDeform(label: "播放队列", action: onQueue) {
+                    Image(systemName: "list.bullet")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Theme.ink2)
+                        .frame(width: 36, height: Theme.minTouch)
+                }
             }
-
-            MorphPlayButton(
-                isPlaying: player.isPlaying,
-                isLoading: player.isLoading,
-                diameter: 42,
-                glyph: 15
-            ) { player.toggle() }
-
-            Button {
-                player.next()
-            } label: {
-                Image(systemName: "forward.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: Theme.minTouch, height: Theme.minTouch)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("下一首")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.leading, 8)
+        .padding(.trailing, 6)
+        .padding(.vertical, 8)
         .background {
-            // 毛玻璃 + 一层封面主色淡染，和播放页氛围呼应，不抢液态玻璃底栏
+            // 白/深毛玻璃胶囊 + 一层极淡封面主色，不抢液态玻璃底栏
             ZStack {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                Capsule(style: .continuous)
                     .fill(.ultraThinMaterial)
+                Capsule(style: .continuous)
+                    .fill(Theme.panelRaised.opacity(colorScheme == .dark ? 0.72 : 0.78))
                 if let tint {
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(tint.opacity(0.16))
+                    Capsule(style: .continuous)
+                        .fill(tint.opacity(0.08))
                 }
             }
         }
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(Theme.hairline, lineWidth: 1)
+            Capsule(style: .continuous)
+                .stroke(Theme.hairline.opacity(0.8), lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.10),
+                radius: 16, y: 6)
         .overlay(alignment: .bottom) {
             // 底部细进度线
             GeometryReader { geo in
@@ -311,10 +327,11 @@ struct MiniPlayer: View {
                     .frame(width: geo.size.width * progress, height: 2.5)
             }
             .frame(height: 2.5)
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 26)
             .offset(y: 1)
+            .accessibilityHidden(true)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(Capsule(style: .continuous))
         .onTapGesture { onTap() }
         .task(id: player.current?.artworkURL) {
             guard let url = player.current?.artworkURL else {
@@ -325,6 +342,55 @@ struct MiniPlayer: View {
             if player.current?.artworkURL == url {
                 withAnimation(.easeInOut(duration: 0.6)) { tint = color }
             }
+        }
+    }
+
+    /// 方形圆角封面；播放时右下角一小簇均衡器柱，不喧宾
+    private var cover: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Group {
+                if let url = player.current?.artworkURL {
+                    CachedArtworkImage(url: url) { Theme.accentSoft }
+                } else {
+                    ZStack {
+                        Theme.accentSoft
+                        Image(systemName: "opticaldisc.fill")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(Theme.accent)
+                    }
+                }
+            }
+            .frame(width: 48, height: 48)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(Color.black.opacity(0.08), lineWidth: 1)
+            )
+
+            if player.isPlaying {
+                equalizer
+                    .padding(4)
+            }
+        }
+        .frame(width: 48, height: 48)
+    }
+
+    private var equalizer: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0,
+                                paused: reduceMotion)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .bottom, spacing: 1.5) {
+                ForEach(0..<3, id: \.self) { i in
+                    Capsule()
+                        .fill(Color.white)
+                        .frame(width: 2.5,
+                               height: reduceMotion
+                                   ? 7
+                                   : 4 + 5 * abs(sin(t * 5.2 + Double(i) * 1.7)))
+                }
+            }
+            .frame(height: 10, alignment: .bottom)
+            .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
         }
     }
 

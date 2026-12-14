@@ -97,6 +97,10 @@ private func fluidLerp(_ a: CGFloat, _ b: CGFloat, _ t: Double) -> CGFloat {
 /// 封面 hero 形变层：from/to 为 overlay 坐标系内的矩形，
 /// 位置用 sPos、宽用 sW、高用 sH 分别插值（参考的流态错峰感），
 /// 圆角随 sPos 从卡片圆角插值到详情头部圆角。
+/// 性能：图片按固定基准尺寸渲染、只做 scaleEffect 变换，
+/// 不逐帧改 frame 触发图片重布局/重缩放；形变期间不画阴影
+/// （阴影是离屏渲染大户，落定后由详情真实封面阴影接管）；
+/// 封面直接取内存缓存同步显示，不挂 .task。
 struct FluidHeroArtwork: View {
     let artworkURL: URL?
     let from: CGRect
@@ -114,27 +118,34 @@ struct FluidHeroArtwork: View {
             width: max(1, fluidLerp(from.width, to.width, engine.sW.x)),
             height: max(1, fluidLerp(from.height, to.height, engine.sH.x))
         )
+        // 基准尺寸取起终点较大者，逐帧只变 scale 不变布局
+        let base = CGSize(width: max(from.width, to.width, 1),
+                          height: max(from.height, to.height, 1))
+        let scaleX = frame.width / base.width
+        let scaleY = frame.height / base.height
         let corner = fluidLerp(fromCorner, toCorner, engine.sPos.x)
+            / max(scaleX, 0.01)
         let settledOpen = hiddenWhenSettledOpen && engine.isOpen && engine.settled
 
         Group {
-            if let artworkURL {
+            if let artworkURL, let cached = ArtworkCache.cached(for: artworkURL) {
+                Image(uiImage: cached).resizable().scaledToFill()
+            } else if let artworkURL {
                 CachedArtworkImage(url: artworkURL) { Theme.accentSoft }
             } else {
                 ZStack {
                     Theme.accentSoft
-                    VinylDisc(artworkURL: nil, size: frame.width * 0.62)
+                    VinylDisc(artworkURL: nil, size: base.width * 0.62)
                 }
             }
         }
-        .frame(width: frame.width, height: frame.height)
+        .frame(width: base.width, height: base.height)
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .stroke(Theme.hairline, lineWidth: 1)
+                .stroke(Theme.hairline, lineWidth: 1 / max(scaleX, 0.01))
         )
-        // 阴影与详情头部真实封面一致，落定接管时不跳
-        .shadow(color: .black.opacity(0.14), radius: 14, y: 7)
+        .scaleEffect(x: scaleX, y: scaleY)
         .position(x: frame.midX, y: frame.midY)
         .opacity(settledOpen ? 0 : 1)
         .allowsHitTesting(false)

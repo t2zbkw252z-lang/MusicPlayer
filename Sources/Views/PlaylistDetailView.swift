@@ -10,6 +10,10 @@ struct PlaylistDetailView: View {
     var bottomInset: CGFloat = 28
     /// 流态形变时列表内容的上浮偏移（头部不偏移，hero 落点才对得齐）
     var contentOffsetY: CGFloat = 0
+    /// 流态形变打开期间延迟挂载曲目列表：只渲染骨架占位，
+    /// 落定后再全量挂载，避免形变逐帧 diff/合成几百行列表卡顿，
+    /// 也避免曲目数据中途到达时列表突然挂载造成跳动
+    var listDeferred: Bool = false
     /// overlay 呈现时的关闭回调；nil 时走 sheet dismiss
     var onClose: (() -> Void)? = nil
     @EnvironmentObject private var player: PlayerEngine
@@ -67,7 +71,8 @@ struct PlaylistDetailView: View {
                     .font(.system(size: metaSize))
                     .foregroundStyle(Theme.ink2)
                     .lineLimit(2)
-                if !tracks.isEmpty {
+                // 播放全部按钮预留高度：曲目数据到达时不把头部顶跳
+                if !failed {
                     Button {
                         if let first = tracks.first { player.play(first, in: tracks) }
                     } label: {
@@ -81,7 +86,10 @@ struct PlaylistDetailView: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 4)
+                    .opacity(tracks.isEmpty ? 0 : 1)
+                    .disabled(tracks.isEmpty)
                     .accessibilityLabel("播放全部，共 \(tracks.count) 首")
+                    .accessibilityHidden(tracks.isEmpty)
                 }
             }
             Spacer(minLength: 30)
@@ -122,7 +130,9 @@ struct PlaylistDetailView: View {
 
     @ViewBuilder
     private var content: some View {
-        if loading {
+        if listDeferred {
+            skeletonRows
+        } else if loading {
             VStack(spacing: 12) {
                 ProgressView().tint(Theme.accent)
                 Text("载入歌单…")
@@ -166,6 +176,25 @@ struct PlaylistDetailView: View {
                 .padding(.bottom, bottomInset)
             }
         }
+    }
+
+    /// 形变期间的骨架占位行：纯色块零图片零手势，落定后换真列表
+    private var skeletonRows: some View {
+        VStack(spacing: 8) {
+            ForEach(0..<6, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
+                    .fill(Theme.panel)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
+                            .stroke(Theme.hairline, lineWidth: 1)
+                    )
+                    .frame(height: 64)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.pagePadding)
+        .padding(.bottom, bottomInset)
+        .accessibilityHidden(true)
     }
 
     @MainActor private func load() async {

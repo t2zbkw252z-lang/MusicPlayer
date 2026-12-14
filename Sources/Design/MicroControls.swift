@@ -44,6 +44,8 @@ struct MorphPlayButton: View {
     let isLoading: Bool
     var diameter: CGFloat = 78
     var glyph: CGFloat = 26
+    /// true = 树莓红圆底白图标（播放页）；false = 无底色深色图标（MiniPlayer 胶囊内）
+    var filled: Bool = true
     let action: () -> Void
 
     @State private var pressed = false
@@ -51,24 +53,27 @@ struct MorphPlayButton: View {
 
     var body: some View {
         ZStack {
-            Circle()
-                .fill(Theme.accent)
-                .overlay(
-                    Circle().fill(
-                        LinearGradient(colors: [.white.opacity(0.14), .clear],
-                                       startPoint: .top, endPoint: .center)
+            if filled {
+                Circle()
+                    .fill(Theme.accent)
+                    .overlay(
+                        Circle().fill(
+                            LinearGradient(colors: [.white.opacity(0.14), .clear],
+                                           startPoint: .top, endPoint: .center)
+                        )
                     )
-                )
-                .shadow(color: Theme.accent.opacity(0.45), radius: diameter * 0.23, y: diameter * 0.1)
-                .frame(width: diameter, height: diameter)
+                    .shadow(color: Theme.accent.opacity(0.45), radius: diameter * 0.23, y: diameter * 0.1)
+                    .frame(width: diameter, height: diameter)
+            }
             if isLoading {
-                ProgressView().tint(.white)
+                ProgressView().tint(filled ? .white : Theme.accent)
             } else {
                 PlayPauseShape(t: isPlaying ? 1 : 0)
-                    .fill(Color.white)
+                    .fill(filled ? Color.white : Theme.ink)
                     .overlay(
                         PlayPauseShape(t: isPlaying ? 1 : 0)
-                            .stroke(Color.white, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                            .stroke(filled ? Color.white : Theme.ink,
+                                    style: StrokeStyle(lineWidth: 2, lineJoin: .round))
                     )
                     .frame(width: glyph * 0.94, height: glyph)
                     .offset(x: isPlaying ? 0 : glyph * 0.094)
@@ -137,6 +142,8 @@ struct HeartLikeButton: View {
     @State private var heartScale: CGFloat = 1
     @State private var ring: CGFloat = 0
     @State private var shownLiked: Bool? = nil
+    /// 红心粒子喷射触发计数（点喜欢时递增，取消不喷）
+    @State private var burstTrigger = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isLiked: Bool { shownLiked ?? liked }
@@ -159,6 +166,12 @@ struct HeartLikeButton: View {
                 .scaleEffect(isLiked ? 1 : 0.5)
         }
         .scaleEffect(heartScale)
+        // 红心粒子喷射层：画布比按钮大，居中溢出不占布局，
+        // 在爱心之下喷射（参考粒子在图标下层），不拦截触摸
+        .background {
+            HeartParticleBurst(trigger: burstTrigger)
+                .frame(width: 220, height: 220)
+        }
         // 视觉不变，触控区不小于 HIG 下限 44
         .frame(width: max(size + 16, Theme.minTouch),
                height: max(size + 16, Theme.minTouch))
@@ -184,6 +197,8 @@ struct HeartLikeButton: View {
                 shownLiked = on
             }
             if on {
+                // 点喜欢才喷粒子，与 pop/光环同一时刻起喷
+                burstTrigger += 1
                 ring = 0.001
                 withAnimation(.easeOut(duration: 0.5)) { ring = 1 }
                 try? await Task.sleep(nanoseconds: 550_000_000)

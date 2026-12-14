@@ -132,7 +132,8 @@ static float4 layer1(float2 p, bool chroma, L1P) {
         g = feedBlur(p - n * f * K, r, FEEDA);
     }
     float3 milk = u.extra.y > 0.5 ? float3(0.10, 0.10, 0.12) : float3(1.0);
-    g = mix(g, milk, 0.10 + 0.20 * oc);
+    float milkAmt = u.extra.y > 0.5 ? 0.10 + 0.20 * oc : 0.36 + 0.14 * oc;
+    g = mix(g, milk, milkAmt);
     g += 0.16 * x * x * clamp(-n.y, 0.0, 1.0);
     g *= 1.0 - 0.14 * x * x * x * clamp(n.y, 0.0, 1.0);
     float rim = smoothstep(-1.7 * s, -0.3 * s, d);
@@ -149,8 +150,8 @@ static float4 layer1(float2 p, bool chroma, L1P) {
     if (rest > 0.01) {
         float dp = sdRR(p, u.lens.xy, u.lens.zw, 999.0);
         float a = aa(dp, px) * rest;
-        g = mix(g, u.accent.rgb, 0.16 * a);
-        g = mix(g, float3(1.0), (u.extra.y > 0.5 ? 0.10 : 0.34) * a);
+        g = mix(g, u.accent.rgb, 0.08 * a);
+        g = mix(g, float3(1.0), (u.extra.y > 0.5 ? 0.10 : 0.20) * a);
         g += smoothstep(-1.3 * s, -0.2 * s, dp) * a * 0.25;
         g = min(g, float3(1.0));
     }
@@ -166,7 +167,8 @@ static float4 layer1(float2 p, bool chroma, L1P) {
         if (abs(q.x - ci.x) < tabW * 0.5 && uv.y > 0.0 && uv.y < 1.0) {
             float lod = log2(max(1.0, u.misc.y * px * 0.6));
             float a = tabT.sample(sm, uv, level(lod)).a * tabA * (0.82 + 0.18 * near);
-            float3 tint = mix(ink, u.accent.rgb, near * 0.92);
+            float3 base = mix(ink, float3(u.extra.y > 0.5 ? 0.62 : 0.40), (1.0 - near) * 0.45);
+            float3 tint = mix(base, u.accent.rgb, near);
             g = mix(g, tint, a);
         }
     }
@@ -203,7 +205,7 @@ static float4 layer1(float2 p, bool chroma, L1P) {
     {
         float2 lp = p - u.plus.xy;
         float pp = u.misc.z;
-        if (length(lp) < u.plus.z) g = mix(g, u.accent.rgb, 0.14 * pp + 0.16);
+        if (length(lp) < u.plus.z) g = mix(g, u.accent.rgb, 0.14 * pp + 0.07);
         float cr = cos(u.plus.w), sr = sin(u.plus.w);
         float2 q = float2(lp.x * cr + lp.y * sr, -lp.x * sr + lp.y * cr) / (1.0 - 0.1 * pp);
         float hb = 20.0 * s;
@@ -368,8 +370,8 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
 
         // 背景纹理：雾灰画布 + 树莓光晕 + 黑胶暗团，玻璃折射它
         feedTex = makeTex(w: size.width, h: size.height, scale: scale) { c in
-            let top = dark ? glassUI(0x1C1C1F) : glassUI(0xF7F5F1)
-            let bottom = dark ? glassUI(0x111113) : glassUI(0xECE9E4)
+            let top = dark ? glassUI(0x1C1C1F) : glassUI(0xFFFFFF)
+            let bottom = dark ? glassUI(0x111113) : glassUI(0xF2F0EC)
             if let cs = CGColorSpace(name: CGColorSpace.sRGB),
                let g = CGGradient(colorsSpace: cs, colors: [top.cgColor, bottom.cgColor] as CFArray, locations: nil) {
                 c.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
@@ -378,7 +380,7 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
             let glowC = CGPoint(x: size.width * 0.85, y: size.height * 0.1)
             if let cs = CGColorSpace(name: CGColorSpace.sRGB),
                let g = CGGradient(colorsSpace: cs,
-                                  colors: [glassUI(dark ? 0xE93D6E : 0xC21847, dark ? 0.34 : 0.26).cgColor,
+                                  colors: [glassUI(dark ? 0xE93D6E : 0xC21847, dark ? 0.30 : 0.10).cgColor,
                                            glassUI(dark ? 0xE93D6E : 0xC21847, 0).cgColor] as CFArray,
                                   locations: nil) {
                 c.drawRadialGradient(g, startCenter: glowC, startRadius: 0,
@@ -388,7 +390,7 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
             let discC = CGPoint(x: size.width * 0.12, y: size.height * 1.05)
             if let cs = CGColorSpace(name: CGColorSpace.sRGB),
                let g = CGGradient(colorsSpace: cs,
-                                  colors: [glassUI(0x17171A, dark ? 0.55 : 0.30).cgColor,
+                                  colors: [glassUI(0x17171A, dark ? 0.50 : 0.12).cgColor,
                                            glassUI(0x17171A, 0).cgColor] as CFArray,
                                   locations: nil) {
                 c.drawRadialGradient(g, startCenter: discC, startRadius: 0,

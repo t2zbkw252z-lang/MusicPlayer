@@ -103,7 +103,7 @@ struct PageHeader: View {
             if let trailing { trailing }
         }
         .padding(.horizontal, 20)
-        .padding(.top, 14)
+        .padding(.top, 22)
         .padding(.bottom, 12)
     }
 }

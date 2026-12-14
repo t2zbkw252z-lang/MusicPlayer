@@ -26,8 +26,9 @@ struct HomeView: View {
     /// 点按瞬间现场取的卡片封面全局 frame（不用字典持续上报：
     /// 滚动中 onChange 上报既高频写状态卡顿，frame 还可能过期对不上）
     @State private var morphFromGlobal: CGRect?
-    /// 弹簧静止后置位，强制最后一帧渲染（hero 隐藏/真实封面接管/Timeline 暂停）
-    @State private var morphSettled = false
+    /// 形变落定打开后隐藏首页内容：停掉极光标题等逐帧渲染，
+    /// 也不让首页在不透明详情下白白合成；关闭开始即恢复
+    @State private var morphCoveringHome = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 32
@@ -38,11 +39,24 @@ struct HomeView: View {
     var body: some View {
         ZStack {
             scrollContent
+                .opacity(morphCoveringHome ? 0 : 1)
+                .allowsHitTesting(!morphCoveringHome)
+                .accessibilityHidden(morphCoveringHome)
             if let openedPlaylist {
-                playlistMorphOverlay(openedPlaylist)
-                    .accessibilityAddTraits(.isModal)
-                    .transition(.opacity)
-                    .zIndex(2)
+                // 形变层独立子视图：逐帧状态只在它内部流转，
+                // 不再每帧重算整个首页（榜单/卡片/极光标题）
+                PlaylistMorphOverlayView(
+                    playlist: openedPlaylist,
+                    fromGlobal: morphFromGlobal,
+                    reduceMotion: reduceMotion,
+                    engine: morphEngine,
+                    onClose: closePlaylist,
+                    onSettledOpen: { morphCoveringHome = true },
+                    onClosed: { openedPlaylist = nil }
+                )
+                .accessibilityAddTraits(.isModal)
+                .transition(.opacity)
+                .zIndex(2)
             }
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.25) : nil,
@@ -61,7 +75,7 @@ struct HomeView: View {
                 chartSection(title: "酷狗 TOP500", subtitle: "酷狗", state: kugouTop) { await loadKugouTop() }
             }
             .padding(.horizontal, Theme.pagePadding)
-            .padding(.top, 14)
+            .padding(.top, 24)
             .padding(.bottom, 24)
         }
         .refreshable { await loadAll() }
@@ -78,84 +92,25 @@ struct HomeView: View {
     private func openPlaylist(_ playlist: Playlist, fromGlobal: CGRect?) {
         guard openedPlaylist == nil else { return }
         morphFromGlobal = fromGlobal
-        morphSettled = reduceMotion
+        morphCoveringHome = false
         openedPlaylist = playlist
         morphEngine.open(reduceMotion: reduceMotion)
     }
 
     private func closePlaylist() {
         guard openedPlaylist != nil, morphEngine.isOpen else { return }
-        morphSettled = false
+        // 关闭开始先恢复首页，形变反向飞回卡片时底下有内容
+        morphCoveringHome = false
         morphEngine.close(reduceMotion: reduceMotion)
         if reduceMotion { openedPlaylist = nil }
     }
 
-    private func playlistMorphOverlay(_ playlist: Playlist) -> some View {
-        GeometryReader { geo in
-            let origin = geo.frame(in: .global).origin
-            // 详情头部封面位置（与 PlaylistDetailView.header 的
-            // padding .horizontal 20 / .top 26 / 116×116 对齐）
-            let toFrame = CGRect(x: 20, y: 26, width: 116, height: 116)
-            // 起点 frame 无效（VoiceOver 打开/取不到）时退化为原地淡入
-            let fromGlobal = morphFromGlobal.flatMap {
-                $0.width > 1 && $0.height > 1 ? $0 : nil
-            }
-            let fromFrame = fromGlobal?.offsetBy(dx: -origin.x, dy: -origin.y) ?? toFrame
-
-            TimelineView(.animation(minimumInterval: nil,
-                                    paused: morphSettled)) { context in
-                ZStack {
-                    // 不透明底：比内容先到位（sContent×3 快速拉满），
-                    // 形变全程首页不透出，列表行不与首页行叠影；
-                    // 关闭时内容先淡走、底最后才透，同样干净。
-                    // 用纯画布色不用 CanvasBackground：后者 ignoresSafeArea
-                    // 作 ZStack 子视图会撑满屏，详情头部顶进状态栏；
-                    // 柔光由详情自身 background 与 RootView 背景提供。
-                    // contentShape 吞掉触摸，首页滚动不被穿透触发。
-                    Theme.canvas
-                        .opacity(min(1, max(0, morphEngine.sContent.x * 3)))
-                        .contentShape(Rectangle())
-
-                    PlaylistDetailView(
-                        playlist: playlist,
-                        artworkHidden: !(morphEngine.isOpen && morphSettled),
-                        // 详情在底栏/MiniPlayer 之下，列表底部留白避开遮挡
-                        bottomInset: player.current != nil ? 150 : 96,
-                        // 只让列表内容上浮，头部不动：hero 落点与头部
-                        // 封面槽位全程严格对齐，不浮在列表上错位
-                        contentOffsetY: CGFloat(1 - morphEngine.sRows.x) * 26,
-                        onClose: closePlaylist
-                    )
-                    .environmentObject(player)
-                    .opacity(min(1, max(0, morphEngine.sContent.x)))
-
-                    FluidHeroArtwork(
-                        artworkURL: playlist.artworkURL,
-                        from: fromFrame,
-                        to: toFrame,
-                        fromCorner: 18,
-                        toCorner: 20,
-                        engine: morphEngine,
-                        hiddenWhenSettledOpen: morphSettled
-                    )
-                }
-                .onChange(of: context.date) { _, date in
-                    morphEngine.step(now: date.timeIntervalSinceReferenceDate)
-                    if morphEngine.settled, !morphSettled {
-                        morphSettled = true
-                    }
-                    if morphEngine.closedAndSettled {
-                        openedPlaylist = nil
-                    }
-                }
-            }
-        }
-    }
+    // 形变 overlay 见文件下方 PlaylistMorphOverlayView（独立子视图隔离逐帧状态）
 
     // MARK: - 头部
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Text("\(dateText) · \(greeting)")
                 .font(.system(size: dateSize, weight: .medium))
                 .foregroundStyle(Theme.ink2)
@@ -539,7 +494,16 @@ private struct PlaylistCard: View {
                     .simultaneousGesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { _ in
-                                pressFrame = geo.frame(in: .global)
+                                // 只在 frame 实质变化时写状态，避免
+                                // 滚动/按住期间每帧写 @State 重渲染卡片
+                                let frame = geo.frame(in: .global)
+                                if let old = pressFrame,
+                                   abs(old.minX - frame.minX) < 1,
+                                   abs(old.minY - frame.minY) < 1,
+                                   abs(old.width - frame.width) < 1 {
+                                    return
+                                }
+                                pressFrame = frame
                             }
                     )
             }
@@ -676,5 +640,110 @@ private struct RankedTrackRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("第 \(rank) 名，\(track.title)，\(track.subtitle)")
         .accessibilityValue(isCurrent ? (isPlaying ? "正在播放" : "已暂停") : "")
+    }
+}
+
+// MARK: - 歌单流态形变层（独立子视图）
+
+/// 逐帧形变状态隔离在此：TimelineView 每帧只重算这一层，
+/// 首页榜单/卡片/极光标题不跟着每帧 diff 与合成。
+/// 引擎在 body 内同帧步进（弹簧非 @Published，不触发失效循环），
+/// 渲染读到的就是本帧位置，去掉旧版 onChange 步进的一帧滞后抖动。
+private struct PlaylistMorphOverlayView: View {
+    let playlist: Playlist
+    let fromGlobal: CGRect?
+    let reduceMotion: Bool
+    @ObservedObject var engine: FluidMorphEngine
+    var onClose: () -> Void
+    var onSettledOpen: () -> Void
+    var onClosed: () -> Void
+
+    @EnvironmentObject private var player: PlayerEngine
+    /// 弹簧静止后置位：停 TimelineView、hero 让位真实封面、列表全量挂载
+    @State private var settled = false
+    /// 列表是否已全量挂载过：打开落定后置位；未落定就关闭时
+    /// 保持骨架，不在关闭形变中途突然挂载几百行
+    @State private var listMounted = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let origin = geo.frame(in: .global).origin
+            // 详情头部封面位置（与 PlaylistDetailView.header 的
+            // padding .horizontal 20 / .top 26 / 116×116 对齐）
+            let toFrame = CGRect(x: 20, y: 26, width: 116, height: 116)
+            // 起点 frame 无效（VoiceOver 打开/取不到）时退化为原地淡入
+            let validFrom = fromGlobal.flatMap {
+                $0.width > 1 && $0.height > 1 ? $0 : nil
+            }
+            let fromFrame = validFrom?.offsetBy(dx: -origin.x, dy: -origin.y) ?? toFrame
+
+            TimelineView(.animation(minimumInterval: nil,
+                                    paused: settled)) { context in
+                // 同帧步进：先推进弹簧再读值渲染，无一帧滞后
+                let _ = engine.step(now: context.date.timeIntervalSinceReferenceDate)
+                ZStack {
+                    // 不透明底：比内容先到位（sContent×3 快速拉满），
+                    // 形变全程首页不透出，列表行不与首页行叠影；
+                    // 关闭时内容先淡走、底最后才透，同样干净。
+                    // 纯画布色不用 CanvasBackground（会撑满屏顶进状态栏）。
+                    // contentShape 吞掉触摸，首页滚动不被穿透触发。
+                    Theme.canvas
+                        .opacity(min(1, max(0, engine.sContent.x * 3)))
+                        .contentShape(Rectangle())
+
+                    PlaylistDetailView(
+                        playlist: playlist,
+                        artworkHidden: !(engine.isOpen && settled),
+                        // 详情在底栏/MiniPlayer 之下，列表底部留白避开遮挡
+                        bottomInset: player.current != nil ? 150 : 96,
+                        // 只让列表内容上浮，头部不动：hero 落点与头部
+                        // 封面槽位全程严格对齐，不浮在列表上错位
+                        contentOffsetY: CGFloat(1 - engine.sRows.x) * 26,
+                        // 打开形变期间列表延迟挂载（骨架占位），
+                        // 落定后全量；关闭时列表已在，只做淡出上浮
+                        listDeferred: !listMounted,
+                        onClose: onClose
+                    )
+                    .environmentObject(player)
+                    .opacity(min(1, max(0, engine.sContent.x)))
+
+                    FluidHeroArtwork(
+                        artworkURL: playlist.artworkURL,
+                        from: fromFrame,
+                        to: toFrame,
+                        fromCorner: 18,
+                        toCorner: 20,
+                        engine: engine,
+                        hiddenWhenSettledOpen: settled
+                    )
+                }
+                .onChange(of: context.date) { _, _ in
+                    if engine.settled, !settled {
+                        settled = true
+                        if engine.isOpen {
+                            listMounted = true
+                            onSettledOpen()
+                        }
+                    }
+                    if engine.closedAndSettled {
+                        onClosed()
+                    }
+                }
+            }
+        }
+        .onAppear {
+            // Reduce Motion 已 snap 到位：直接落定，不等 Timeline 首帧
+            if engine.settled {
+                settled = true
+                if engine.isOpen {
+                    listMounted = true
+                    onSettledOpen()
+                }
+            }
+        }
+        .onChange(of: engine.target) { _, _ in
+            // 开/关切换重新跑弹簧，解除落定暂停
+            settled = false
+        }
     }
 }
