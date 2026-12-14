@@ -36,7 +36,7 @@ buckets[key, default: []].append((track, i))
 let sortedKeys = order.sorted {
 (buckets[$0]?.map(\.rank).min() ?? 999) < (buckets[$1]?.map(\.rank).min() ?? 999)
 }
-return sortedKeys.compactMap { key in
+return sortedKeys.compactMap { key -> Track? in
 guard let items = buckets[key],!items.isEmpty else { return nil}
 let ranked = items.sorted { score($0.track) > score($1.track)}
 var primary = ranked[0].track
@@ -51,7 +51,7 @@ if primary.duration == nil {
 primary.duration = ranked.compactMap(\.track.duration).first
 }
 let alts = ranked.dropFirst().map(\.track)
-primary.alternates = alts.isEmpty? nil: alts
+primary.alternates = alts.isEmpty ? nil: alts
 return primary
 }
 }
