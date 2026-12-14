@@ -5,6 +5,9 @@ struct PlaylistDetailView: View {
     let playlist: Playlist
     /// 流态形变期间隐藏头部封面（hero 层接管，落定后恢复）
     var artworkHidden: Bool = false
+    /// 列表底部留白：overlay 呈现时详情在 MiniPlayer/底栏之下，
+    /// 留足空间让最后几行能滚出遮挡区
+    var bottomInset: CGFloat = 28
     /// overlay 呈现时的关闭回调；nil 时走 sheet dismiss
     var onClose: (() -> Void)? = nil
     @EnvironmentObject private var player: PlayerEngine
@@ -157,7 +160,7 @@ struct PlaylistDetailView: View {
                     }
                 }
                 .padding(.horizontal, Theme.pagePadding)
-                .padding(.bottom, 28)
+                .padding(.bottom, bottomInset)
             }
         }
     }

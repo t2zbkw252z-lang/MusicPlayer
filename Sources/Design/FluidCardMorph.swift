@@ -32,8 +32,10 @@ struct FluidSpring {
 
 /// 形变引擎：五套弹簧同参考 Engine（去掉自动编排/拖拽/按压的 demo 逻辑，
 /// 只保留开/关两态与逐帧步进；dt 钳制 1/30 同参考）。
-final class FluidMorphEngine {
-    private(set) var target = 0.0
+final class FluidMorphEngine: ObservableObject {
+    /// 必须 @Published：关闭时若无任何状态变更，HomeView 不重渲染，
+    /// TimelineView 保持 paused，关闭动画永远不跑（详情关不掉）。
+    @Published private(set) var target = 0.0
     var sPos = FluidSpring()
     var sW = FluidSpring()
     var sH = FluidSpring()

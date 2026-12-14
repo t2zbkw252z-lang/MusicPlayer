@@ -134,7 +134,7 @@ struct LyricsView: View {
         .animation(.easeInOut(duration: 0.3), value: currentIndex)
     }
 
-    /// 澄澈背景上的深色歌词：当前行近黑，其他行灰蓝按距离淡出
+    /// 丝绸背景上的歌词（Silk 动态色随外观翻转）：当前行最亮/最深，其他行按距离淡出
     private func textColor(isCurrent: Bool, distance: Int) -> Color {
         if isCurrent { return Silk.ink }
         switch distance {

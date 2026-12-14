@@ -23,18 +23,23 @@ struct EmberPillButton: View {
 
     /// 圆角随高度等比缩放（参考 188×56 → 19）
     private var corner: CGFloat { 19 * size.height / 56 }
-    /// Metal 画布：火焰向上溢出绘制，横向给辉光/风偏/爆裂留边
+    /// Metal 画布：火焰向上溢出绘制，横向给辉光/风偏/爆裂留边。
+    /// 宽度随按钮同步放大；高度保持 220pt，按钮中心按新高度重算，
+    /// 火焰仍有约 148pt 的向上空间，不裁切。
     private var canvasSize: CGSize { CGSize(width: size.width + 180, height: 220) }
     /// 按钮中心距画布底部的距离（底部留 14pt 给辉光与接触阴影）
     private var centerFromBottom: CGFloat { 14 + size.height / 2 }
+    /// 标签随按钮高度略放大：58pt 高时为 19pt，图标同步放大
+    private var labelFontSize: CGFloat { min(20, max(18, size.height * 0.328)) }
+    private var iconFontSize: CGFloat { labelFontSize * 0.84 }
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "play.fill")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: iconFontSize, weight: .semibold))
                 .foregroundStyle(Color(red: 1.0, green: 0.93, blue: 0.80))
             Text(title)
-                .font(.system(size: 18, weight: .semibold, design: .rounded))
+                .font(.system(size: labelFontSize, weight: .semibold, design: .rounded))
                 .kerning(0.4)
                 .foregroundStyle(Color(red: 1.0, green: 0.97, blue: 0.93))
                 .lineLimit(1)

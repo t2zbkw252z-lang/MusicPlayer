@@ -11,7 +11,9 @@ struct NowPlayingView: View {
     @State private var lyricsLoading = false
     @State private var glowColor: Color? = nil
 
-    /// 澄澈丝绸背景固定浅色，文字/控件一律深色（不随外观设置翻白）
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// 丝绸背景随歌变色、随系统外观变明暗；Silk 色为动态色自动翻转
     private var primaryText: Color { Silk.ink }
     private var secondaryText: Color { Silk.ink2 }
     private var chipBackground: Color { Silk.chip }
@@ -30,7 +32,7 @@ struct NowPlayingView: View {
             let disc = min(geo.size.width * 0.78, geo.size.height * 0.38)
 
             ZStack {
-                SilkBackground(tint: glowColor)
+                SilkBackground(tint: glowColor, seed: player.current?.id)
 
                 VStack(spacing: 0) {
                     Capsule()
@@ -77,8 +79,7 @@ struct NowPlayingView: View {
                 .accessibilityLabel("关闭播放页")
             }
         }
-        // 播放页固定澄澈浅色：状态栏/材质不随外观设置变暗
-        .preferredColorScheme(.light)
+        // 不强制浅色：跟随系统/应用外观，深色模式背景变深色丝绸
         .task(id: player.current?.id) {
             await loadLyrics()
         }
@@ -145,7 +146,8 @@ struct NowPlayingView: View {
                 artworkURL: player.current?.artworkURL,
                 size: disc,
                 spinning: player.isPlaying,
-                holeColor: Silk.hex(0xEEF5FE)
+                holeColor: colorScheme == .dark
+                    ? Silk.hex(0x1C1F26) : Silk.hex(0xEEF5FE)
             )
             tonearm(disc: disc)
         }
@@ -222,7 +224,7 @@ struct NowPlayingView: View {
             // 单行当前歌词：跟随进度；无歌词时保留高度不跳版，文案克制
             Text(currentLyricText ?? " ")
                 .font(.system(size: lyricLineSize, weight: .semibold))
-                .foregroundStyle(Silk.ink.opacity(0.88))
+                .foregroundStyle(primaryText.opacity(0.88))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(height: lyricLineSize * 1.35, alignment: .leading)
@@ -277,7 +279,7 @@ struct NowPlayingView: View {
                         .fill(Silk.ink)
                         .frame(width: geo.size.width * ratio, height: 6)
                     Circle()
-                        .fill(Color.white)
+                        .fill(Silk.knob)
                         .frame(width: 18, height: 18)
                         .overlay(Circle().stroke(Silk.ink, lineWidth: 2))
                         .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
