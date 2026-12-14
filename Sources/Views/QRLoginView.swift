@@ -89,13 +89,13 @@ struct QRLoginView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("登录\(provider.title)")
-                                .font(FV.font(titleSize, .medium))
-                                .foregroundStyle(FV.text)
+                                .font(.system(size: titleSize, weight: .bold, design: .rounded))
+                                .foregroundStyle(Theme.ink)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
                             Text(provider.scanHint)
-                                .font(FV.font(FV.TypeSize.caption))
-                                .foregroundStyle(FV.textSecondary)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.ink2)
                         }
                         Spacer()
                         Button {
@@ -103,11 +103,11 @@ struct QRLoginView: View {
                             dismiss()
                         } label: {
                             Image(systemName: "xmark")
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(FV.text)
-                                .frame(width: FV.glassButtonSize, height: FV.glassButtonSize)
-                                .background(FV.glassButton, in: Circle())
-                                .overlay(Circle().strokeBorder(FV.buttonOutline, lineWidth: 1))
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(Theme.ink)
+                                .frame(width: 34, height: 34)
+                                .background(Theme.panelRaised, in: Circle())
+                                .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
                                 // 视觉 34，触控区补到 HIG 下限 44
                                 .frame(width: Theme.minTouch, height: Theme.minTouch)
                                 .contentShape(Circle())
@@ -129,19 +129,19 @@ struct QRLoginView: View {
                                         .frame(width: plate - 24, height: plate - 24)
                                         .accessibilityLabel("登录二维码")
                                 } else {
-                                    ProgressView().tint(FV.onCapsule)
+                                    ProgressView().tint(Theme.accent)
                                 }
                                 if expired {
                                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .fill(FV.pictureScrim.opacity(0.62))
+                                        .fill(Color.black.opacity(0.55))
                                         .frame(width: plate, height: plate)
                                     VStack(spacing: 8) {
                                         Image(systemName: "arrow.clockwise")
-                                            .font(.system(size: 26, weight: .medium))
-                                            .foregroundStyle(FV.text)
+                                            .font(.system(size: 26, weight: .bold))
+                                            .foregroundStyle(.white)
                                         Text("二维码已过期，点我刷新")
-                                            .font(FV.font(FV.TypeSize.caption, .medium))
-                                            .foregroundStyle(FV.text)
+                                            .font(.footnote.weight(.bold))
+                                            .foregroundStyle(.white)
                                     }
                                 }
                             }
@@ -149,21 +149,21 @@ struct QRLoginView: View {
                             .onTapGesture { if expired { restart() } }
 
                             Text(statusText)
-                                .font(FV.font(statusSize, .medium))
-                                .foregroundStyle(FV.text)
+                                .font(.system(size: statusSize, weight: .semibold))
+                                .foregroundStyle(Theme.ink)
                                 .multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity)
                     }
 
                     Text("登录只存在这台手机上，用来拿你自己账号的会员音质。")
-                        .font(FV.font(FV.TypeSize.caption))
-                        .foregroundStyle(FV.textSecondary)
+                        .font(.caption)
+                        .foregroundStyle(Theme.ink2)
                         .multilineTextAlignment(.center)
 
                     Spacer()
                 }
-                .padding(FV.Space.textMargin)
+                .padding(20)
             }
         }
         .onAppear { restart() }

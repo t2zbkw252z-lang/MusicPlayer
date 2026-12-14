@@ -1,22 +1,16 @@
 # 黑胶 MusicPlayer
 
-iOS 音乐播放器（SwiftUI，iOS 17+，iPhone 竖屏）。**Fathom Veil** 设计（规范见
-仓库根目录 `DESIGN.md`，Token 在 `Sources/Design/DesignTokens.swift`）：一片深海蓝
-渐变地面、白色半透明面纱卡片、白色圆体字，没有强调色——白色就是强调。
-播放时唱片转、唱针落；底栏是扁平深蓝条（首页 / 队列 / 统计 / 设置 + 圆搜索钮，
-长按搜索钮或在设置页打开快捷动作；本地唱片架从首页卡片进入）。
+iOS 音乐播放器（SwiftUI，iOS 17+，iPhone 竖屏）。雾灰桌面 + 黑色唱片 + 一抹树莓红：
+播放时唱片转、唱针落，底栏是 Metal 折射的液态玻璃。
 
 **打开就有歌：今日推荐不用登录；一个搜索框搜全部曲库，自动挑音质最好的那个播，不用你选。**
 
 - **首页今日推荐**：推荐歌单、热歌榜、新歌速递、QQ 热歌榜、酷狗 TOP500，
   全部免登录接口，打开就有音乐；每块独立加载，上次结果缓存秒开
-- **播放页双样式**：胶片（黑胶唱片 + 唱针，封面氛围透进深海蓝地面）⇄
-  全屏动态海报（封面填满、慢速 Ken Burns 推近漂移，控件压暗罩），
-  左下角按钮切换并记住选择；播放器是圆角卡片式 sheet
 - **滚动歌词**：播放页点唱片或歌词键切换，同步滚动、点行跳转，
-  外语歌带翻译（QQ / 网易云 / 酷狗免登录歌词源），两种样式下都能看
-- **封面氛围背景**：封面重模糊后以面纱方式透进蓝地面，光晕染封面主色，
-  MiniPlayer 圆角面纱卡淡染呼应；无封面或降低透明度时是纯地面
+  外语歌带翻译（QQ / 网易云 / 酷狗免登录歌词源）
+- **封面氛围背景**：播放页背景是封面重模糊 + 深罩，光晕染封面主色，
+  MiniPlayer 淡染呼应；无封面或降低透明度时回退原主题
 - **灵动岛 / 锁屏**：Live Activity 显示歌名、状态和自走进度，
   不用 App Group，免费证书签名也能用
 - **本地音乐**：文件 App / iTunes 共享导入，Documents/Music 直接可读
@@ -26,9 +20,6 @@ iOS 音乐播放器（SwiftUI，iOS 17+，iPhone 竖屏）。**Fathom Veil** 设
 - **听歌统计**：累计时长、播放次数、最常听的歌和歌手
 - **适配**：SE 到 Pro Max 全尺寸等比缩放（唱片直径 = min(屏宽×0.82, 屏高×0.42)），
   Dynamic Type 全支持，触控目标 ≥44pt，VoiceOver 可完整操作播放控制
-- **优化**：封面图内存缓存 + 按显示尺寸降采样解码；搜索历史 + 输入防抖；
-  电话/Siri 打断自动暂停续播，耳机拔出暂停；锁屏封面与耳机线控完整；
-  随机整轮不重复、删当前曲/播完重播等队列边界处理
 
 ## 构建（在你手机上装）
 
@@ -94,12 +85,11 @@ uin=o0123456789; qm_keyst=Q_H_L_...; qqmusic_key=Q_H_L_...
 
 ```
 Sources/
-  App/            MusicPlayerApp, RootView（四 tab + 圆搜索钮底栏 + MiniPlayer）
+  App/            MusicPlayerApp, RootView（液态玻璃底栏 + MiniPlayer）
   Config/         AppConfig（cookie / 音质 / guid）, QQQuality
-  Design/         DesignTokens（Fathom Veil Token，规范见根目录 DESIGN.md）,
-                  Theme（面纱组件/唱片）, LiquidGlassTabBar（扁平深蓝底栏+抽屉）,
-                  MicroControls（形变播放键/爱心/鼓轮计数）, AuroraShimmerText（冰蓝流光字）,
-                  CoverColor（封面主色 + 氛围背景）, ArtworkImage（封面缓存/降采样）
+  Design/         Theme（黑胶 token）, LiquidGlassTabBar + GlassLayout/Engine/Renderer,
+                  MicroControls（形变播放键/爱心/鼓轮计数）, AuroraShimmerText（极光流光字）,
+                  CoverColor（封面主色提取 + 氛围背景）
   Models/         Track, Playlist, AppError
   Services/
     LocalLibrary / UnifiedSearch / StreamResolver / Favorites / ListeningStats
@@ -121,10 +111,6 @@ WidgetExtension/  MusicPlayerWidgets（灵动岛 + 锁屏 Live Activity）
 
 ## 版本
 
-- **2.5.0** Fathom Veil 全面改版（DESIGN.md + 统一 Token）：深海蓝地面、面纱卡片、
-  白圆体字、无强调色；播放页双样式（胶片 ⇄ 全屏动态海报）+ 圆角 sheet；
-  底栏四 tab + 圆搜索钮（本地进首页卡片，快捷动作长按搜索钮/设置页）；
-  封面缓存降采样、搜索历史防抖、打断/耳机拔出处理、锁屏封面
 - **2.4.0** 像个真正的 App：首页今日推荐（免登录推荐歌单/热歌榜/新歌速递/
   QQ 热歌榜/酷狗 TOP500）、滚动同步歌词（带翻译）、封面氛围背景、
   灵动岛 + 锁屏 Live Activity；QQ/网易云歌曲补封面

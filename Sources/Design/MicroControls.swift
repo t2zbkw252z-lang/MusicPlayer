@@ -1,14 +1,13 @@
 import SwiftUI
 
-// MARK: - 播放与点赞微形变（Fathom Veil：白圆钮 + 白爱心）
+// MARK: - 音乐卡片播放与点赞微形变
 // 动效参数与参考实现（music-player-micro-controls）逐项一致，只换黑胶配色：
 // crisp spring 0.36/0.84 · open 0.42/0.86 · 按压 easeOut 0.09 缩到 0.91 ·
 // 爱心 pop spring 0.34/0.5 · 光环 easeOut 0.5 · 鼓轮计数 -78°/透视 0.55
 
 extension Animation {
-    // Fathom Veil 动效：慢而潮汐，ease-in-out，不弹跳
-    static let crisp = FV.Motion.quick
-    static let open = FV.Motion.enter
+    static let crisp = Animation.spring(response: 0.36, dampingFraction: 0.84)
+    static let open = Animation.spring(response: 0.42, dampingFraction: 0.86)
 }
 
 // MARK: - Play / Pause 形变（参考 PlayPauseShape 原样）
@@ -51,18 +50,24 @@ struct MorphPlayButton: View {
 
     var body: some View {
         ZStack {
-            // 每屏唯一的不透明白形：白圆 + 深蓝字形，无阴影
             Circle()
-                .fill(FV.capsule)
+                .fill(Theme.accent)
+                .overlay(
+                    Circle().fill(
+                        LinearGradient(colors: [.white.opacity(0.14), .clear],
+                                       startPoint: .top, endPoint: .center)
+                    )
+                )
+                .shadow(color: Theme.accent.opacity(0.45), radius: diameter * 0.23, y: diameter * 0.1)
                 .frame(width: diameter, height: diameter)
             if isLoading {
-                ProgressView().tint(FV.onCapsule)
+                ProgressView().tint(.white)
             } else {
                 PlayPauseShape(t: isPlaying ? 1 : 0)
-                    .fill(FV.onCapsule)
+                    .fill(Color.white)
                     .overlay(
                         PlayPauseShape(t: isPlaying ? 1 : 0)
-                            .stroke(FV.onCapsule, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                            .stroke(Color.white, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
                     )
                     .frame(width: glyph * 0.94, height: glyph)
                     .offset(x: isPlaying ? 0 : glyph * 0.094)
@@ -71,14 +76,13 @@ struct MorphPlayButton: View {
         // 视觉直径不变，触控区不小于 HIG 下限 44
         .frame(width: max(diameter, Theme.minTouch),
                height: max(diameter, Theme.minTouch))
-        .scaleEffect(pressed ? 0.96 : 1)
-        .opacity(pressed ? 0.85 : 1)
+        .scaleEffect(pressed ? 0.91 : 1)
         .contentShape(Circle())
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in
                     if !pressed {
-                        withAnimation(.easeOut(duration: 0.12)) { pressed = true }
+                        withAnimation(.easeOut(duration: 0.09)) { pressed = true }
                     }
                 }
                 .onEnded { _ in
@@ -101,14 +105,13 @@ struct PressDeform<Content: View>: View {
 
     var body: some View {
         content()
-            .scaleEffect(pressed ? 0.96 : 1)
-        .opacity(pressed ? 0.85 : 1)
+            .scaleEffect(pressed ? 0.91 : 1)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in
                         if !pressed {
-                            withAnimation(.easeOut(duration: 0.12)) { pressed = true }
+                            withAnimation(.easeOut(duration: 0.09)) { pressed = true }
                         }
                     }
                     .onEnded { _ in
@@ -140,17 +143,17 @@ struct HeartLikeButton: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(FV.ice.opacity(0.55 * Double(1 - ring)), lineWidth: 1.2)
+                .stroke(Theme.accent.opacity(0.55 * Double(1 - ring)), lineWidth: 1.2)
                 .frame(width: size + 2, height: size + 2)
                 .scaleEffect(0.6 + ring * 1.25)
                 .opacity(ring > 0 ? 1 : 0)
             Image(systemName: "heart")
                 .font(.system(size: size, weight: .medium))
-                .foregroundStyle(FV.textSecondary)
+                .foregroundStyle(immersive ? Color.white.opacity(0.85) : Theme.ink2)
                 .opacity(isLiked ? 0 : 1)
             Image(systemName: "heart.fill")
                 .font(.system(size: size, weight: .medium))
-                .foregroundStyle(FV.capsule)
+                .foregroundStyle(Theme.accent)
                 .opacity(isLiked ? 1 : 0)
                 .scaleEffect(isLiked ? 1 : 0.5)
         }
@@ -170,7 +173,7 @@ struct HeartLikeButton: View {
             withAnimation(.easeOut(duration: 0.08)) { heartScale = 0.72 }
             try? await Task.sleep(nanoseconds: 80_000_000)
             let on = toggle()
-            withAnimation(FV.Motion.standard) {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.5)) {
                 heartScale = 1
                 shownLiked = on
             }

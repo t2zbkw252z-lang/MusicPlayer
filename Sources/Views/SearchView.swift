@@ -8,8 +8,6 @@ struct SearchView: View {
     @State private var loading = false
     @State private var message: String?
     @State private var searched = false
-    @State private var history: [String] = []
-    @State private var debounceTask: Task<Void, Never>?
 
     @ScaledMetric(relativeTo: .subheadline) private var fieldFontSize: CGFloat = 15
     @ScaledMetric(relativeTo: .footnote) private var messageFontSize: CGFloat = 13
@@ -22,18 +20,17 @@ struct SearchView: View {
             // 搜索框：高度恒定 52，清除键触控区 44×44，出现/消失不跳动
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(FV.textLabel)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.ink3)
                     .accessibilityHidden(true)
                 TextField("歌名 / 歌手，想听什么搜什么", text: $query)
-                    .font(FV.font(fieldFontSize))
-                    .foregroundStyle(FV.text)
-                    .tint(FV.text)
+                    .font(.system(size: fieldFontSize))
+                    .foregroundStyle(Theme.ink)
                     .submitLabel(.search)
                     .onSubmit(run)
                 if loading {
                     ProgressView()
-                        .tint(FV.text)
+                        .tint(Theme.accent)
                         .scaleEffect(0.85)
                         .frame(width: Theme.minTouch, height: Theme.minTouch)
                 } else if !query.isEmpty {
@@ -44,7 +41,7 @@ struct SearchView: View {
                         message = nil
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(FV.textLabel)
+                            .foregroundStyle(Theme.ink3)
                             .frame(width: Theme.minTouch, height: Theme.minTouch)
                             .contentShape(Rectangle())
                     }
@@ -56,20 +53,17 @@ struct SearchView: View {
             .padding(.trailing, 4)
             .padding(.vertical, 4)
             .frame(minHeight: 52)
-            .background(FV.veil, in: Capsule())
-            .overlay(Capsule().strokeBorder(FV.chipOutline, lineWidth: 1))
-            .padding(.horizontal, FV.Space.cardMargin)
-
-            if query.isEmpty, !history.isEmpty {
-                historyRow
-            }
+            .background(Theme.panelRaised, in: Capsule())
+            .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
+            .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
+            .padding(.horizontal, Theme.pagePadding)
 
             if let message {
                 Text(message)
-                    .font(FV.font(messageFontSize, .medium))
-                    .foregroundStyle(FV.textSecondary)
+                    .font(.system(size: messageFontSize, weight: .medium))
+                    .foregroundStyle(Theme.accent)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, FV.Space.textMargin)
+                    .padding(.horizontal, 20)
                     .padding(.top, 10)
             }
 
@@ -101,73 +95,13 @@ struct SearchView: View {
                     .buttonStyle(.plain)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 5, leading: FV.Space.cardMargin, bottom: 5, trailing: FV.Space.cardMargin))
+                    .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .padding(.top, 8)
-                .refreshable { await MainActor.run { run() } }
             }
         }
-        .onAppear {
-            history = UserDefaults.standard.stringArray(forKey: "search.history") ?? []
-        }
-        .onChange(of: query) { _, newValue in
-            // 输入防抖：停 600ms 自动搜，不用每次都按回车
-            debounceTask?.cancel()
-            let q = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !q.isEmpty else {
-                results = []
-                searched = false
-                message = nil
-                return
-            }
-            debounceTask = Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 600_000_000)
-                if !Task.isCancelled { run() }
-            }
-        }
-    }
-
-    /// 搜索历史 chip 行（玻璃 chip，点按重搜；右侧清除）
-    private var historyRow: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                FVKicker(text: "最近搜过")
-                Spacer()
-                Button("清除") {
-                    history = []
-                    UserDefaults.standard.removeObject(forKey: "search.history")
-                }
-                .font(FV.font(FV.TypeSize.body))
-                .foregroundStyle(FV.textSecondary)
-                .frame(minHeight: FV.minTouch)
-                .buttonStyle(.plain)
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: FV.Space.sm) {
-                    ForEach(history, id: \.self) { word in
-                        Button {
-                            query = word
-                            run()
-                        } label: {
-                            Text(word)
-                                .font(FV.font(FV.TypeSize.chip, .medium))
-                                .foregroundStyle(FV.chipIdleText)
-                                .padding(.horizontal, 16)
-                                .frame(height: FV.chipHeight)
-                                .frame(minHeight: FV.minTouch)
-                                .background(FV.veil, in: Capsule())
-                                .overlay(Capsule().strokeBorder(FV.chipOutline, lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            .scrollClipDisabled()
-        }
-        .padding(.horizontal, FV.Space.textMargin)
-        .padding(.top, 14)
     }
 
     private var subtitle: String {
@@ -184,9 +118,6 @@ struct SearchView: View {
     private func run() {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
-        history = [q] + history.filter { $0 != q }
-        history = Array(history.prefix(12))
-        UserDefaults.standard.set(history, forKey: "search.history")
         loading = true
         message = nil
         Task { @MainActor in

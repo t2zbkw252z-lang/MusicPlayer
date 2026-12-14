@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// 封面主色提取：先降采样到 24×24 再按饱和度加权平均，
-/// 黑白/灰封面返回 nil（调用方回退冰色光晕）。结果按 URL 缓存。
+/// 黑白/灰封面返回 nil（调用方回退主题树莓红）。结果按 URL 缓存。
 @MainActor
 enum CoverColor {
     private static var cache: [String: Color?] = [:]
@@ -75,9 +75,8 @@ enum CoverColor {
     }
 }
 
-/// 封面氛围背景（Fathom Veil 版）：地面永远是深海蓝，
-/// 封面重模糊后以面纱方式透进蓝里，再压一层深蓝罩保证白字可读；
-/// 无封面或开启「降低透明度」时就是纯地面。
+/// 封面氛围背景：封面重模糊 + 深色罩，切歌交叉淡化；
+/// 无封面或开启「降低透明度」时回退原主题画布，一模一样。
 struct AmbientBackground: View {
     var artworkURL: URL?
     var trackID: String?
@@ -86,20 +85,24 @@ struct AmbientBackground: View {
 
     var body: some View {
         ZStack {
-            FVGround()
+            CanvasBackground()
             if let artworkURL, !reduceTransparency {
                 GeometryReader { geo in
-                    ArtworkImage(url: artworkURL, targetSize: 480)
+                    AsyncImage(url: artworkURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Color.clear
+                    }
+                    // 过扫描 1.4 倍，模糊边缘不露白
                     .frame(width: geo.size.width * 1.4, height: geo.size.height * 1.4)
                     .position(x: geo.size.width / 2, y: geo.size.height / 2)
-                    .saturation(0.95)
+                    .saturation(1.25)
                     .blur(radius: 60)
                 }
-                .opacity(0.55)
-                .overlay(FV.groundFoot.opacity(0.42))
+                .overlay(Color.black.opacity(0.48))
                 .overlay(
                     LinearGradient(
-                        colors: [.clear, FV.pictureScrim.opacity(0.62)],
+                        colors: [.clear, Color.black.opacity(0.28)],
                         startPoint: .center,
                         endPoint: .bottom
                     )
@@ -109,6 +112,6 @@ struct AmbientBackground: View {
                 .transition(.opacity)
             }
         }
-        .animation(FV.Motion.crossfade, value: trackID)
+        .animation(.easeInOut(duration: 0.7), value: trackID)
     }
 }

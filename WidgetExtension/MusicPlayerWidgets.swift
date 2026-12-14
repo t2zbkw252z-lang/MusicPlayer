@@ -11,16 +11,13 @@ struct MusicPlayerWidgets: WidgetBundle {
     }
 }
 
-// Fathom Veil（扩展不能共享 DesignTokens，色值与 DESIGN.md 同步手抄）
-private let fvTabBar = Color(red: 0x20 / 255, green: 0x42 / 255, blue: 0x7F / 255)
-private let fvNavy = Color(red: 0x12 / 255, green: 0x30 / 255, blue: 0x5F / 255)
-private let fvIce = Color(red: 0xD7 / 255, green: 0xF0 / 255, blue: 0xFF / 255)
+private let accent = Color(red: 0.91, green: 0.24, blue: 0.43) // 树莓红（与 Theme.accent 深色版一致）
 
 struct NowPlayingLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: NowPlayingActivityAttributes.self) { context in
             LockScreenView(state: context.state)
-                .activityBackgroundTint(fvTabBar)
+                .activityBackgroundTint(Color.black.opacity(0.88))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             DynamicIsland {
@@ -31,19 +28,19 @@ struct NowPlayingLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(context.state.title)
-                            .font(.system(size: 16, weight: .medium, design: .rounded))
+                            .font(.system(size: 16, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                         Text(context.state.artist)
-                            .font(.system(size: 13, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.76))
+                            .font(.system(size: 13))
+                            .foregroundStyle(.white.opacity(0.7))
                             .lineLimit(1)
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Image(systemName: context.state.isPlaying ? "waveform" : "pause.fill")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(Color.white)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(accent)
                         .padding(.trailing, 4)
                         .accessibilityLabel(context.state.isPlaying ? "正在播放" : "已暂停")
                 }
@@ -56,13 +53,13 @@ struct NowPlayingLiveActivity: Widget {
                 VinylGlyph(size: 24)
             } compactTrailing: {
                 Image(systemName: context.state.isPlaying ? "waveform" : "pause.fill")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color.white)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(accent)
                     .accessibilityLabel(context.state.isPlaying ? "正在播放" : "已暂停")
             } minimal: {
                 VinylGlyph(size: 24)
             }
-            .keylineTint(Color.white.opacity(0.35))
+            .keylineTint(accent)
         }
     }
 }
@@ -78,18 +75,18 @@ private struct LockScreenView: View {
                 VinylGlyph(size: 52)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(state.title)
-                        .font(.system(size: 17, weight: .medium, design: .rounded))
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Text(state.artist)
-                        .font(.system(size: 14, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.76))
+                        .font(.system(size: 14))
+                        .foregroundStyle(.white.opacity(0.7))
                         .lineLimit(1)
                 }
                 Spacer()
                 Image(systemName: state.isPlaying ? "waveform" : "pause.fill")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Color.white)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(accent)
                     .accessibilityLabel(state.isPlaying ? "正在播放" : "已暂停")
             }
             ProgressBar(state: state)
@@ -113,15 +110,15 @@ private struct ProgressBar: View {
                 EmptyView()
             }
             .progressViewStyle(.linear)
-            .tint(Color.white)
+            .tint(accent)
         } else if state.duration > 0 {
             ProgressView(value: min(state.elapsed, state.duration), total: state.duration)
                 .progressViewStyle(.linear)
-                .tint(Color.white)
+                .tint(accent)
         } else {
             ProgressView(value: 0, total: 1)
                 .progressViewStyle(.linear)
-                .tint(Color.white)
+                .tint(accent)
         }
     }
 }
@@ -148,11 +145,10 @@ private struct VinylGlyph: View {
                     .frame(width: size * ratio, height: size * ratio)
             }
             Circle()
-                .fill(fvNavy)
+                .fill(accent)
                 .frame(width: size * 0.36, height: size * 0.36)
-                .overlay(Circle().stroke(fvIce.opacity(0.4), lineWidth: 1))
             Circle()
-                .fill(fvTabBar)
+                .fill(Color.black)
                 .frame(width: size * 0.08, height: size * 0.08)
         }
         .frame(width: size, height: size)

@@ -22,12 +22,12 @@ enum AppTab: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
-        case .home: return "house"
-        case .library: return "opticaldisc"
+        case .home: return "house.fill"
+        case .library: return "opticaldisc.fill"
         case .search: return "magnifyingglass"
         case .queue: return "list.bullet"
-        case .stats: return "chart.bar"
-        case .settings: return "gearshape"
+        case .stats: return "chart.bar.fill"
+        case .settings: return "gearshape.fill"
         }
     }
 }
@@ -47,12 +47,12 @@ struct RootView: View {
 
             Group {
                 switch tab {
-                case .home: HomeView(onOpenLibrary: { tab = .library })
+                case .home: HomeView()
                 case .library: LibraryView()
                 case .search: SearchView()
                 case .queue: QueueView()
                 case .stats: StatsView()
-                case .settings: SettingsView(onQuickAction: handleTile)
+                case .settings: SettingsView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -67,26 +67,39 @@ struct RootView: View {
         .overlay(alignment: .top) {
             if let toast {
                 Text(toast)
-                    .font(FV.font(toastFontSize, .medium))
-                    .foregroundStyle(FV.text)
+                    .font(.system(size: toastFontSize, weight: .semibold))
+                    .foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
-                    .background(FV.groundFoot.opacity(0.88), in: Capsule())
-                    .overlay(Capsule().strokeBorder(FV.chipOutline, lineWidth: 1))
+                    .background(Theme.vinyl.opacity(0.88), in: Capsule())
                     .padding(.top, 12)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            bottomStack
+            VStack(spacing: 10) {
+                if player.current != nil {
+                    MiniPlayer { showNowPlaying = true }
+                        .padding(.horizontal, 16)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                LiquidGlassTabBar(
+                    selection: Binding(
+                        get: { AppTab.allCases.firstIndex(of: tab) ?? 0 },
+                        set: { tab = AppTab.allCases[min(AppTab.allCases.count - 1, max(0, $0))] }
+                    ),
+                    drawerOpen: $drawerOpen,
+                    tabs: AppTab.allCases.map { (icon: $0.icon, title: $0.title) },
+                    tiles: Self.drawerTiles,
+                    onTile: handleTile
+                )
+            }
+            .animation(.spring(response: 0.45, dampingFraction: 0.85), value: player.current?.id)
         }
         .sheet(isPresented: $showNowPlaying) {
             NowPlayingView()
                 .environmentObject(player)
                 .presentationDragIndicator(.hidden)
-                // 播放器是圆角卡片式 sheet：顶角大圆角
-                .presentationCornerRadius(FV.Radius.picture)
-                .presentationBackground { FVGround() }
         }
         .alert(
             "出错了",
@@ -99,44 +112,18 @@ struct RootView: View {
         } message: {
             Text(player.errorMessage ?? "")
         }
-        .tint(FV.text)
+        .tint(Theme.accent)
     }
 
-    private var bottomStack: some View {
-        VStack(spacing: 10) {
-            if player.current != nil {
-                MiniPlayer { showNowPlaying = true }
-                    .padding(.horizontal, 16)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-            LiquidGlassTabBar(
-                selection: Binding(
-                    get: { Self.barTabs.firstIndex(of: tab) ?? -1 },
-                    set: { if Self.barTabs.indices.contains($0) { tab = Self.barTabs[$0] } }
-                ),
-                drawerOpen: $drawerOpen,
-                tabs: Self.barTabs.map { (icon: $0.icon, title: $0.title) },
-                tiles: Self.drawerTiles,
-                onTile: handleTile,
-                searchSelected: tab == .search,
-                onSearch: { tab = .search }
-            )
-        }
-        .animation(FV.Motion.enter, value: player.current?.id)
-    }
-
-    /// 底栏四 tab；本地从首页卡片进，搜索是右侧圆钮
-    static let barTabs: [AppTab] = [.home, .queue, .stats, .settings]
-
-    // MARK: - 快捷动作（长按搜索钮的抽屉 + 设置页卡片，全部接真实功能）
+    // MARK: - "+" 抽屉快捷动作（全部接真实功能）
 
     static let drawerTiles: [(icon: String, name: String)] = [
         ("square.and.arrow.down", "导入"),
         ("qrcode.viewfinder", "扫码登录"),
-        ("heart", "我喜欢"),
+        ("heart.fill", "我喜欢"),
         ("shuffle", "随机"),
         ("repeat", "循环"),
-        ("playpause", "播放暂停"),
+        ("playpause.fill", "播放暂停"),
         ("forward.fill", "下一首"),
         ("trash", "清空统计"),
     ]
@@ -213,13 +200,13 @@ struct MiniPlayer: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(player.current?.title ?? "")
-                    .font(FV.font(titleSize, .medium))
-                    .foregroundStyle(FV.text)
+                    .font(.system(size: titleSize, weight: .bold))
+                    .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 Text(player.current?.subtitle ?? "")
-                    .font(FV.font(subtitleSize))
-                    .foregroundStyle(FV.textSecondary)
+                    .font(.system(size: subtitleSize))
+                    .foregroundStyle(Theme.ink2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
@@ -228,7 +215,7 @@ struct MiniPlayer: View {
 
             if player.isLoading {
                 ProgressView()
-                    .tint(FV.text)
+                    .tint(Theme.accent)
                     .scaleEffect(0.85)
             }
 
@@ -243,8 +230,8 @@ struct MiniPlayer: View {
                 player.next()
             } label: {
                 Image(systemName: "forward.fill")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(FV.text)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
                     .frame(width: Theme.minTouch, height: Theme.minTouch)
                     .contentShape(Rectangle())
             }
@@ -254,41 +241,33 @@ struct MiniPlayer: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .background {
-            // 面纱圆角卡：深蓝底透一点封面色，和播放页氛围呼应
+            // 毛玻璃 + 一层封面主色淡染，和播放页氛围呼应，不抢液态玻璃底栏
             ZStack {
-                RoundedRectangle(cornerRadius: FV.Radius.veil, style: .continuous)
-                    .fill(FV.groundFoot.opacity(0.78))
-                RoundedRectangle(cornerRadius: FV.Radius.veil, style: .continuous)
-                    .fill(FV.veilCurrent)
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(.ultraThinMaterial)
                 if let tint {
-                    RoundedRectangle(cornerRadius: FV.Radius.veil, style: .continuous)
-                        .fill(tint.opacity(0.10))
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .fill(tint.opacity(0.16))
                 }
             }
         }
         .overlay(
-            RoundedRectangle(cornerRadius: FV.Radius.veil, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(colors: [FV.keylineTop, FV.keylineFoot],
-                                   startPoint: .top, endPoint: .bottom),
-                    lineWidth: 1
-                )
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(Theme.hairline, lineWidth: 1)
         )
+        .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
         .overlay(alignment: .bottom) {
             // 底部细进度线
             GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(FV.progressTrack)
-                    Capsule()
-                        .fill(FV.capsule)
-                        .frame(width: geo.size.width * progress)
-                }
+                Capsule()
+                    .fill(Theme.accent)
+                    .frame(width: geo.size.width * progress, height: 2.5)
             }
-            .frame(height: 3)
+            .frame(height: 2.5)
             .padding(.horizontal, 22)
             .offset(y: 1)
         }
-        .contentShape(RoundedRectangle(cornerRadius: FV.Radius.veil, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .onTapGesture { onTap() }
         .task(id: player.current?.artworkURL) {
             guard let url = player.current?.artworkURL else {
@@ -297,7 +276,7 @@ struct MiniPlayer: View {
             }
             let color = await CoverColor.color(for: url)
             if player.current?.artworkURL == url {
-                withAnimation(FV.Motion.crossfade) { tint = color }
+                withAnimation(.easeInOut(duration: 0.6)) { tint = color }
             }
         }
     }

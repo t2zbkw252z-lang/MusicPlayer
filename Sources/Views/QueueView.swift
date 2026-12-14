@@ -44,7 +44,7 @@ struct QueueView: View {
                         row(at: idx)
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 5, leading: FV.Space.cardMargin, bottom: 5, trailing: FV.Space.cardMargin))
+                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                     }
                     .onDelete { offsets in
                         player.removeFromQueue(at: offsets)
@@ -64,9 +64,8 @@ struct QueueView: View {
         } label: {
             HStack(spacing: 10) {
                 Text("\(idx + 1)")
-                    .font(FV.font(indexFontSize, .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(isCurrent ? FV.text : FV.textLabel)
+                    .font(.system(size: indexFontSize, weight: .bold, design: .monospaced))
+                    .foregroundStyle(isCurrent ? Theme.accent : Theme.ink3)
                     .frame(width: 26)
                 TrackRow(track: track, isCurrent: isCurrent, isPlaying: player.isPlaying)
             }
@@ -84,11 +83,12 @@ struct QueueView: View {
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(FV.text)
-                .frame(width: FV.glassButtonSize, height: FV.glassButtonSize)
-                .background(active ? FV.veilChosen : FV.glassButton, in: Circle())
-                .overlay(Circle().strokeBorder(active ? Color.white : FV.buttonOutline, lineWidth: 1))
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(active ? Theme.onAccent : Theme.ink)
+                .frame(width: 40, height: 40)
+                .background(active ? Theme.accent : Theme.panelRaised, in: Circle())
+                .overlay(Circle().stroke(Theme.hairline, lineWidth: active ? 0 : 1))
+                .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
                 // 视觉 40，触控区补到 HIG 下限 44
                 .frame(width: Theme.minTouch, height: Theme.minTouch)
                 .contentShape(Circle())

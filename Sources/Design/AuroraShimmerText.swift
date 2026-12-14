@@ -28,11 +28,12 @@ private struct AuroraRGB {
 
 /// 0 = 刚点燃（电蓝）… 1 = 冷却落定
 private func auroraFlare(_ p: Double, settled: AuroraRGB) -> AuroraRGB {
-    // Fathom Veil：冰蓝微光冷却落定为纯白，不引入暖色
     let stops: [(Double, AuroraRGB)] = [
-        (0.00, AuroraRGB(r: 0.42, g: 0.72, b: 1.00)),
-        (0.35, AuroraRGB(r: 0.72, g: 0.90, b: 1.00)),
-        (0.65, AuroraRGB(r: 0.84, g: 0.94, b: 1.00)),
+        (0.00, AuroraRGB(r: 0.27, g: 0.47, b: 1.00)),
+        (0.20, AuroraRGB(r: 0.60, g: 0.42, b: 1.00)),
+        (0.40, AuroraRGB(r: 1.00, g: 0.34, b: 0.50)),
+        (0.60, AuroraRGB(r: 1.00, g: 0.58, b: 0.22)),
+        (0.80, AuroraRGB(r: 1.00, g: 0.88, b: 0.72)),
         (1.00, settled),
     ]
     let x = aClamp01(p)
@@ -53,18 +54,13 @@ private final class AuroraModel {
 
     private var cacheKey = ""
     private(set) var offsets: [CGFloat] = []
-    private(set) var font = UIFont.systemFont(ofSize: 34, weight: .medium)
+    private(set) var font = UIFont.systemFont(ofSize: 34, weight: .semibold)
 
     func prepare(text: String, fontSize: CGFloat, weight: UIFont.Weight) {
         let key = "\(text)|\(fontSize)|\(weight.rawValue)"
         guard key != cacheKey else { return }
         cacheKey = key
-        let base = UIFont.systemFont(ofSize: fontSize, weight: weight)
-        if let descriptor = base.fontDescriptor.withDesign(.rounded) {
-            font = UIFont(descriptor: descriptor, size: fontSize)
-        } else {
-            font = base
-        }
+        font = UIFont.systemFont(ofSize: fontSize, weight: weight)
         let ns = text as NSString
         var arr: [CGFloat] = []
         for i in 0...ns.length {
@@ -78,14 +74,19 @@ private final class AuroraModel {
 struct AuroraShimmerText: View {
     let text: String
     var fontSize: CGFloat = 34
-    var weight: UIFont.Weight = .medium
+    var weight: UIFont.Weight = .semibold
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var model = AuroraModel()
 
     private let T = 2.75
     private let typeStep = 0.068
 
-    private var settled: AuroraRGB { AuroraRGB(r: 1, g: 1, b: 1) }
+    private var settled: AuroraRGB {
+        colorScheme == .dark
+            ? AuroraRGB(r: 0.93, g: 0.93, b: 0.94)
+            : AuroraRGB(r: 0.090, g: 0.090, b: 0.102) // Theme.ink 浅色
+    }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { tl in

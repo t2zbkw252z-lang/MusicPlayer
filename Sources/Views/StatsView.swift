@@ -1,28 +1,35 @@
 import SwiftUI
 
-/// 统计（Fathom Veil）：月桂 hero 数字 + 瓦片行 + 白色条形图（峰值纯白）。
 struct StatsView: View {
     @ObservedObject private var stats = ListeningStats.shared
 
-    @ScaledMetric(relativeTo: .largeTitle) private var heroNumberSize: CGFloat = FV.TypeSize.heroFigure
-    @ScaledMetric(relativeTo: .title3) private var cardValueSize: CGFloat = FV.TypeSize.tileFigure
-    @ScaledMetric(relativeTo: .subheadline) private var rowTitleSize: CGFloat = FV.TypeSize.body
-    @ScaledMetric(relativeTo: .footnote) private var rankSize: CGFloat = FV.TypeSize.caption
-    @ScaledMetric(relativeTo: .caption) private var captionSize: CGFloat = FV.TypeSize.caption
-    @ScaledMetric(relativeTo: .caption) private var metaSize: CGFloat = 13
+    @ScaledMetric(relativeTo: .largeTitle) private var heroNumberSize: CGFloat = 44
+    @ScaledMetric(relativeTo: .headline) private var heroUnitSize: CGFloat = 17
+    @ScaledMetric(relativeTo: .title3) private var cardValueSize: CGFloat = 21
+    @ScaledMetric(relativeTo: .subheadline) private var rowTitleSize: CGFloat = 14.5
+    @ScaledMetric(relativeTo: .footnote) private var rankSize: CGFloat = 14
+    @ScaledMetric(relativeTo: .caption) private var captionSize: CGFloat = 12.5
+    @ScaledMetric(relativeTo: .caption) private var metaSize: CGFloat = 12
 
     var body: some View {
         VStack(spacing: 0) {
             PageHeader(title: "统计", subtitle: "你和唱片相处的时间")
 
             ScrollView {
-                VStack(spacing: FV.Space.gap) {
-                    laurelHero
-                        .padding(.vertical, 10)
+                VStack(spacing: 14) {
+                    heroCard
 
-                    HStack(spacing: FV.Space.gap) {
-                        statTile(kicker: "今天", value: durationText(stats.todaySeconds))
-                        statTile(kicker: "播放次数", value: "\(stats.totalPlays) 次")
+                    HStack(spacing: 14) {
+                        smallCard(
+                            title: "今天",
+                            value: durationText(stats.todaySeconds),
+                            icon: "sun.max.fill"
+                        )
+                        smallCard(
+                            title: "播放次数",
+                            value: "\(stats.totalPlays) 次",
+                            icon: "play.circle.fill"
+                        )
                     }
 
                     if stats.topTracks.isEmpty {
@@ -39,49 +46,54 @@ struct StatsView: View {
                         }
                     }
                 }
-                .padding(.horizontal, FV.Space.cardMargin)
+                .padding(.horizontal, Theme.pagePadding)
                 .padding(.bottom, 16)
             }
         }
     }
 
-    /// 月桂 hero：累计聆听是这屏唯一的数字，浮在裸地面上
-    private var laurelHero: some View {
-        VStack(spacing: 8) {
-            HStack(alignment: .center, spacing: 14) {
-                LaurelSpray()
-                VStack(spacing: 0) {
-                    Text(bigNumber)
-                        .font(FV.font(heroNumberSize, .medium))
-                        .foregroundStyle(FV.text)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text("累计聆听 · \(bigUnit)")
-                        .font(FV.font(FV.TypeSize.rowTitle, .medium))
-                        .foregroundStyle(FV.text)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+    private var heroCard: some View {
+        GlassCard(padding: 20) {
+            HStack(spacing: 18) {
+                VinylDisc(artworkURL: nil, size: 84)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    SectionTitle(text: "累计聆听")
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(bigNumber)
+                            .font(.system(size: heroNumberSize, weight: .bold, design: .rounded))
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Text(bigUnit)
+                            .font(.system(size: heroUnitSize, weight: .semibold))
+                            .foregroundStyle(Theme.ink2)
+                    }
+                    Text("共 \(stats.entries.count) 首歌被你放过")
+                        .font(.system(size: captionSize))
+                        .foregroundStyle(Theme.ink2)
                 }
-                LaurelSpray(mirrored: true)
+                Spacer()
             }
-            Text("共 \(stats.entries.count) 首歌被你放过。")
-                .font(FV.font(FV.TypeSize.body))
-                .foregroundStyle(FV.textSecondary)
+            .accessibilityElement(children: .combine)
         }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("累计聆听 \(bigNumber) \(bigUnit)，共 \(stats.entries.count) 首歌被你放过")
     }
 
-    private func statTile(kicker: String, value: String) -> some View {
-        GlassCard(padding: 14, radius: FV.Radius.tile) {
-            VStack(alignment: .leading, spacing: 4) {
-                FVKicker(text: kicker)
+    private func smallCard(title: String, value: String, icon: String) -> some View {
+        GlassCard(padding: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
                 Text(value)
-                    .font(FV.font(cardValueSize, .medium))
-                    .foregroundStyle(FV.text)
+                    .font(.system(size: cardValueSize, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
+                Text(title)
+                    .font(.system(size: metaSize))
+                    .foregroundStyle(Theme.ink2)
             }
             .accessibilityElement(children: .combine)
         }
@@ -93,51 +105,43 @@ struct StatsView: View {
                 SectionTitle(text: "最常听的歌")
                 let maxSeconds = stats.topTracks.first?.seconds ?? 1
                 ForEach(Array(stats.topTracks.enumerated()), id: \.offset) { index, entry in
-                    topTrackRow(index: index, entry: entry, maxSeconds: maxSeconds)
-                }
-            }
-        }
-    }
-
-    private func topTrackRow(index: Int, entry: ListeningStats.Entry, maxSeconds: Double) -> some View {
                     VStack(spacing: 6) {
                         HStack(spacing: 10) {
                             Text("\(index + 1)")
-                                .font(FV.font(rankSize, .medium))
-                                .foregroundStyle(index == 0 ? FV.text : FV.textLabel)
+                                .font(.system(size: rankSize, weight: .bold, design: .rounded))
+                                .foregroundStyle(index == 0 ? Theme.accent : Theme.ink3)
                                 .frame(width: 22)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(entry.title)
-                                    .font(FV.font(rowTitleSize, .medium))
-                                    .foregroundStyle(FV.text)
+                                    .font(.system(size: rowTitleSize, weight: .semibold))
+                                    .foregroundStyle(Theme.ink)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.85)
                                 Text(entry.artist.isEmpty ? entry.source : entry.artist)
-                                    .font(FV.font(metaSize))
-                                    .foregroundStyle(FV.textSecondary)
+                                    .font(.system(size: metaSize))
+                                    .foregroundStyle(Theme.ink2)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.85)
                             }
                             Spacer()
                             Text("\(entry.plays) 次")
-                                .font(FV.font(metaSize, .medium))
-                                .monospacedDigit()
-                                .foregroundStyle(FV.textSecondary)
+                                .font(.system(size: metaSize, weight: .medium, design: .monospaced))
+                                .foregroundStyle(Theme.ink2)
                         }
-                        // 条形图语法：透明白 30%，只有峰值纯白，圆头
                         GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(FV.progressTrack)
-                                Capsule()
-                                    .fill(index == 0 ? FV.capsule : FV.chartBar)
-                                    .frame(
-                                        width: geo.size.width * CGFloat(entry.seconds / max(maxSeconds, 1))
-                                    )
-                            }
+                            Capsule()
+                                .fill(Theme.accent.opacity(index == 0 ? 1 : 0.45))
+                                .frame(
+                                    width: geo.size.width * CGFloat(entry.seconds / max(maxSeconds, 1)),
+                                    height: 4
+                                )
                         }
-                        .frame(height: 6)
+                        .frame(height: 4)
                         .padding(.leading, 32)
                     }
+                }
+            }
+        }
     }
 
     private var topArtistsCard: some View {
@@ -147,21 +151,19 @@ struct StatsView: View {
                 ForEach(Array(stats.topArtists.enumerated()), id: \.offset) { index, item in
                     HStack(spacing: 10) {
                         Text("\(index + 1)")
-                            .font(FV.font(rankSize, .medium))
-                            .foregroundStyle(index == 0 ? FV.text : FV.textLabel)
+                            .font(.system(size: rankSize, weight: .bold, design: .rounded))
+                            .foregroundStyle(index == 0 ? Theme.accent : Theme.ink3)
                             .frame(width: 22)
                         Text(item.artist)
-                            .font(FV.font(rowTitleSize, .medium))
-                            .foregroundStyle(FV.text)
+                            .font(.system(size: rowTitleSize, weight: .semibold))
+                            .foregroundStyle(Theme.ink)
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                         Spacer()
                         Text(durationText(item.seconds))
-                            .font(FV.font(metaSize, .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(FV.textSecondary)
+                            .font(.system(size: metaSize, weight: .medium, design: .monospaced))
+                            .foregroundStyle(Theme.ink2)
                     }
-                    .frame(minHeight: FV.minTouch)
                 }
             }
         }

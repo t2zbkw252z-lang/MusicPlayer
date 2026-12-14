@@ -28,11 +28,11 @@ struct PlaylistDetailView: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(FV.text)
-                    .frame(width: FV.glassButtonSize, height: FV.glassButtonSize)
-                    .background(FV.glassButton, in: Circle())
-                    .overlay(Circle().strokeBorder(FV.buttonOutline, lineWidth: 1))
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 38, height: 38)
+                    .background(Theme.panelRaised, in: Circle())
+                    .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
                     .frame(width: Theme.minTouch, height: Theme.minTouch)
                     .contentShape(Circle())
             }
@@ -48,27 +48,26 @@ struct PlaylistDetailView: View {
         HStack(alignment: .top, spacing: 16) {
             artwork
             VStack(alignment: .leading, spacing: 6) {
-                FVKicker(text: playlist.sourceLabel)
                 Text(playlist.title)
-                    .font(FV.font(titleSize, .medium))
-                    .foregroundStyle(FV.text)
+                    .font(.system(size: titleSize, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.ink)
                     .lineLimit(3)
                     .minimumScaleFactor(0.85)
                 Text(metaText)
-                    .font(FV.font(metaSize))
-                    .foregroundStyle(FV.textSecondary)
+                    .font(.system(size: metaSize))
+                    .foregroundStyle(Theme.ink2)
                     .lineLimit(2)
                 if !tracks.isEmpty {
                     Button {
                         if let first = tracks.first { player.play(first, in: tracks) }
                     } label: {
-                        // 本屏唯一白胶囊：主动作
-                        Text("播放全部")
-                            .font(FV.font(FV.TypeSize.button, .medium))
-                            .foregroundStyle(FV.onCapsule)
-                            .padding(.horizontal, 28)
-                            .frame(height: FV.primaryCapsuleHeight)
-                            .background(FV.capsule, in: Capsule())
+                        Label("播放全部", systemImage: "play.fill")
+                            .font(.system(size: playSize, weight: .bold))
+                            .foregroundStyle(Theme.onAccent)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: Theme.minTouch)
+                            .background(Theme.accent, in: Capsule())
+                            .shadow(color: Theme.accent.opacity(0.35), radius: 10, y: 4)
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 4)
@@ -77,7 +76,7 @@ struct PlaylistDetailView: View {
             }
             Spacer(minLength: 30)
         }
-        .padding(.horizontal, FV.Space.textMargin)
+        .padding(.horizontal, 20)
         .padding(.top, 26)
         .padding(.bottom, 16)
     }
@@ -85,17 +84,25 @@ struct PlaylistDetailView: View {
     private var artwork: some View {
         Group {
             if let url = playlist.artworkURL {
-                ArtworkImage(url: url, targetSize: 116)
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Theme.accentSoft
+                }
             } else {
                 ZStack {
-                    FV.veil
+                    Theme.accentSoft
                     VinylDisc(artworkURL: nil, size: 72)
                 }
             }
         }
         .frame(width: 116, height: 116)
-        .clipShape(RoundedRectangle(cornerRadius: FV.Radius.picture, style: .continuous))
-        .pictureOutline(radius: FV.Radius.picture)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Theme.hairline, lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.14), radius: 14, y: 7)
         .accessibilityHidden(true)
     }
 
@@ -110,10 +117,10 @@ struct PlaylistDetailView: View {
     private var content: some View {
         if loading {
             VStack(spacing: 12) {
-                ProgressView().tint(FV.text)
+                ProgressView().tint(Theme.accent)
                 Text("载入歌单…")
-                    .font(FV.font(metaSize))
-                    .foregroundStyle(FV.textSecondary)
+                    .font(.system(size: metaSize))
+                    .foregroundStyle(Theme.ink2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if failed {
@@ -123,20 +130,18 @@ struct PlaylistDetailView: View {
                     Task { await load() }
                 } label: {
                     Text("重试")
-                        .font(FV.font(FV.TypeSize.chip, .medium))
-                        .foregroundStyle(FV.text)
+                        .font(.system(size: playSize, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
                         .padding(.horizontal, 22)
-                        .frame(height: FV.chipHeight)
-                        .frame(minHeight: FV.minTouch)
-                        .background(FV.veil, in: Capsule())
-                        .overlay(Capsule().strokeBorder(FV.chipOutline, lineWidth: 1))
+                        .frame(minHeight: Theme.minTouch)
+                        .background(Theme.accentSoft, in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
-                LazyVStack(spacing: FV.Space.gap) {
+                LazyVStack(spacing: 8) {
                     ForEach(tracks) { track in
                         Button {
                             player.play(track, in: tracks)
