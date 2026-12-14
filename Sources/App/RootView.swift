@@ -35,9 +35,9 @@ enum AppTab: String, CaseIterable, Identifiable {
 struct RootView: View {
     @EnvironmentObject private var player: PlayerEngine
     @State private var tab: AppTab = .home
-    /// 底栏只剩四 tab；本地从首页入口进，搜索从右下圆钮进，
-    /// 进这两页时底栏选中态停在上一个 tab，不乱跳。
-    private static let barTabs: [AppTab] = [.home, .queue, .stats, .settings]
+    /// 底栏一条全宽胶囊五项：首页/队列/统计/设置/搜索（长按搜索开抽屉）；
+    /// 本地从首页入口进，进本地页时底栏选中态停在上一个 tab。
+    private static let barTabs: [AppTab] = [.home, .queue, .stats, .settings, .search]
     @State private var barIndex = 0
     @State private var showNowPlaying = false
     @State private var drawerOpen = false
@@ -45,11 +45,11 @@ struct RootView: View {
     @State private var rootWidth: CGFloat = GlassLayout.referenceWidth
 
     /// MiniPlayer 与底栏视觉间距：玻璃画布高 143（抽屉区），栏体只占底部
-    /// 54+15，栏上方有 74pt 透明区。VStack 间距取负值把播放框拉进
-    /// 透明区，视觉上紧挨底栏（约 10pt），而不是隔一整行列表。
+    /// 62+12，栏上方有 69pt 透明区。VStack 间距取负值把播放框拉进
+    /// 透明区，两条胶囊上下紧挨（约 10pt），与 QQ 截图一致。
     private var miniBarSpacing: CGFloat {
         let s = min(rootWidth / GlassLayout.referenceWidth, 1.15)
-        return 10 - 74 * s
+        return 10 - 69 * s
     }
 
     @ScaledMetric(relativeTo: .footnote) private var toastFontSize: CGFloat = 13
@@ -122,7 +122,7 @@ struct RootView: View {
                                    barIndex = 1
                                    tab = .queue
                                })
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 12)
                         // 抽屉展开时面板占同一区域，播放框让位淡出
                         .opacity(drawerOpen ? 0 : 1)
                         .allowsHitTesting(!drawerOpen)
@@ -140,15 +140,18 @@ struct RootView: View {
                     drawerOpen: $drawerOpen,
                     tabs: Self.barTabs.map { (icon: $0.icon, title: $0.title) },
                     tiles: Self.drawerTiles,
-                    onTile: handleTile,
-                    onSearch: { tab = .search }
+                    onTile: handleTile
                 )
             }
             .animation(.spring(response: 0.45, dampingFraction: 0.85), value: player.current?.id)
             .animation(.easeInOut(duration: 0.25), value: drawerOpen)
         }
         .sheet(isPresented: $showNowPlaying) {
-            NowPlayingView()
+            NowPlayingView(onOpenQueue: {
+                showNowPlaying = false
+                barIndex = 1
+                tab = .queue
+            })
                 .environmentObject(player)
                 .presentationDragIndicator(.hidden)
         }

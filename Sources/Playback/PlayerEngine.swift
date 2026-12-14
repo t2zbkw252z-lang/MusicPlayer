@@ -31,6 +31,63 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var queue: [Track] = []
     @Published var shuffle = false
     @Published var repeatMode: RepeatMode = .all
+
+    /// 统一播放顺序（排序）：由 shuffle + repeatMode 派生，同一状态源，
+    /// 播放页模式钮与队列页随机/循环钮永远同步。
+    enum PlayMode: CaseIterable {
+        case listLoop, shuffle, singleLoop, sequential
+        var title: String {
+            switch self {
+            case .listLoop: return "列表循环"
+            case .shuffle: return "随机"
+            case .singleLoop: return "单曲循环"
+            case .sequential: return "顺序播放"
+            }
+        }
+        var shortTitle: String {
+            switch self {
+            case .listLoop: return "列表"
+            case .shuffle: return "随机"
+            case .singleLoop: return "单曲"
+            case .sequential: return "顺序"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .listLoop: return "repeat"
+            case .shuffle: return "shuffle"
+            case .singleLoop: return "repeat.1"
+            case .sequential: return "arrow.right"
+            }
+        }
+    }
+
+    var playMode: PlayMode {
+        if shuffle { return .shuffle }
+        switch repeatMode {
+        case .all: return .listLoop
+        case .one: return .singleLoop
+        case .off: return .sequential
+        }
+    }
+
+    /// 列表循环 → 随机 → 单曲循环 → 顺序播放 → 列表循环
+    func cyclePlayMode() {
+        switch playMode {
+        case .listLoop:
+            shuffle = true
+            repeatMode = .all
+        case .shuffle:
+            shuffle = false
+            repeatMode = .one
+        case .singleLoop:
+            shuffle = false
+            repeatMode = .off
+        case .sequential:
+            shuffle = false
+            repeatMode = .all
+        }
+    }
     @Published var errorMessage: String?
     /// 跨平台换源成功后的轻提示（小字展示，不弹窗打断）
     @Published private(set) var sourceNotice: String?

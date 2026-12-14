@@ -411,9 +411,9 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
             for i in 0..<tabs.count {
                 let p = L.tabCenter(Double(i))
                 let cx = p.x - L.bar.minX, cy = p.y - L.bar.minY
-                drawGlassSymbol(tabs[i].icon, cx: cx, cy: cy - 8 * s, pt: 18 * s,
+                drawGlassSymbol(tabs[i].icon, cx: cx, cy: cy - 9 * s, pt: 19 * s,
                                 weight: .semibold, color: .black)
-                drawGlassText(tabs[i].title, x: cx, y: cy + 6 * s, size: 10 * s,
+                drawGlassText(tabs[i].title, x: cx, y: cy + 8 * s, size: 10.5 * s,
                               weight: .semibold, color: .black, align: 1)
             }
         }
@@ -449,7 +449,7 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
             }
         }
 
-        // 右下圆钮 = 搜索：放大镜 + 小字（点按搜索，长按快捷动作抽屉）
+        // 旧圆钮纹理保留占位（搜索已并入底栏胶囊，plus 圆在画布外不绘制）
         plusTex = makeTex(w: 40 * s, h: 40 * s, scale: scale) { _ in
             drawGlassSymbol("magnifyingglass", cx: 20 * s, cy: 14.5 * s, pt: 16.5 * s,
                             weight: .semibold, color: .black)

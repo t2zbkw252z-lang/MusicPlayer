@@ -55,14 +55,15 @@ struct GlassLayout {
         self.tabCount = tabCount
         let s = min(size.width / Self.referenceWidth, 1.15)
         self.s = s
-        let m: CGFloat = 15 * s
-        let bh: CGFloat = 54 * s
-        plusR = bh / 2
-        plusC = CGPoint(x: size.width - m - bh / 2, y: size.height - m - bh / 2)
-        let barX0 = m
-        let barX1 = plusC.x - plusR - 9 * s
-        bar = CGRect(x: barX0, y: size.height - m - bh, width: barX1 - barX0, height: bh)
-        tabPad = 5 * s
+        // QQ 式全宽胶囊：左右边距 12，搜索并入胶囊作第五项，
+        // 不再有独立圆钮；plus 圆移到画布外，shader 里自然消失。
+        let m: CGFloat = 12 * s
+        let bh: CGFloat = 62 * s
+        plusR = 0
+        plusC = CGPoint(x: -1000, y: -1000)
+        bar = CGRect(x: m, y: size.height - m - bh,
+                     width: size.width - 2 * m, height: bh)
+        tabPad = 6 * s
         tabW = (bar.width - 2 * tabPad) / CGFloat(tabCount)
         rowH = 56 * s
         panelTopPad = 14 * s

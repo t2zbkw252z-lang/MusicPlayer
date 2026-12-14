@@ -705,7 +705,7 @@ private struct PlaylistMorphOverlayView: View {
                         playlist: playlist,
                         artworkHidden: !(engine.isOpen && settled),
                         // 详情在底栏/MiniPlayer 之下，列表底部留白避开遮挡
-                        bottomInset: player.current != nil ? 150 : 96,
+                        bottomInset: player.current != nil ? 168 : 110,
                         // 只让列表内容上浮，头部不动：hero 落点与头部
                         // 封面槽位全程严格对齐，不浮在列表上错位；
                         // 落定后偏移取整 0，滚动无残余错位

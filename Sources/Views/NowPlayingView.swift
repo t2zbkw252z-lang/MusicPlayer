@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct NowPlayingView: View {
+    /// 点队列钮：关播放页并跳队列 tab（RootView 注入）
+    var onOpenQueue: () -> Void = {}
     @EnvironmentObject private var player: PlayerEngine
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var favorites = Favorites.shared
@@ -340,11 +342,32 @@ struct NowPlayingView: View {
 
     private var transport: some View {
         HStack(spacing: 0) {
-            transportButton(
-                icon: "shuffle",
-                label: player.shuffle ? "随机播放，已开启" : "随机播放，已关闭",
-                active: player.shuffle
-            ) { player.toggleShuffle() }
+            // 播放顺序（排序）：图标 + 小字标注当前模式，点按循环切换
+            // 列表循环 → 随机 → 单曲循环 → 顺序播放，与队列页同状态源
+            Button {
+                player.cyclePlayMode()
+            } label: {
+                VStack(spacing: 3) {
+                    Image(systemName: player.playMode.symbol)
+                        .font(.system(size: 17, weight: .semibold))
+                    Text(player.playMode.shortTitle)
+                        .font(.system(size: 10.5, weight: .semibold))
+                }
+                .foregroundStyle(player.playMode == .sequential
+                                 ? secondaryText : Theme.onAccent)
+                .frame(width: 52, height: 52)
+                .background(player.playMode == .sequential
+                            ? chipBackground : Theme.accent,
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(chipStroke,
+                                lineWidth: player.playMode == .sequential ? 1 : 0)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("播放顺序，\(player.playMode.title)，点按切换")
 
             Spacer()
 
@@ -375,27 +398,30 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            transportButton(
-                icon: player.repeatMode.symbol,
-                label: "循环播放，\(player.repeatMode.title)",
-                active: player.repeatMode != .off
-            ) { player.cycleRepeat() }
+            // 队列钮与左侧模式钮同宽，控制区左右对称
+            Button {
+                onOpenQueue()
+            } label: {
+                VStack(spacing: 3) {
+                    Image(systemName: "list.bullet")
+                        .font(.system(size: 17, weight: .semibold))
+                    Text("队列")
+                        .font(.system(size: 10.5, weight: .semibold))
+                }
+                .foregroundStyle(secondaryText)
+                .frame(width: 52, height: 52)
+                .background(chipBackground,
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(chipStroke, lineWidth: 1)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("播放队列")
         }
         .padding(.horizontal, 28)
-    }
-
-    private func transportButton(icon: String, label: String, active: Bool,
-                                 action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(active ? Theme.onAccent : secondaryText)
-                .frame(width: 44, height: 44)
-                .background(active ? Theme.accent : chipBackground, in: Circle())
-                .overlay(Circle().stroke(chipStroke, lineWidth: active ? 0 : 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 
     private func timeText(_ seconds: Double) -> String {

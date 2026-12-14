@@ -74,9 +74,7 @@ struct QueueView: View {
     }
 
     private var headerText: String {
-        var text = "\(player.queue.count) 首 · \(player.repeatMode.title)"
-        if player.shuffle { text += " · 随机" }
-        return text
+        "\(player.queue.count) 首 · \(player.playMode.title)"
     }
 
     private func modeButton(icon: String, label: String, active: Bool,
