@@ -255,6 +255,52 @@ final class QQMusicAPI {
         return nil
     }
 
+    // MARK: - 榜单（免登录，已实测）
+
+    /// 排行榜：26 = 热歌榜，27 = 新歌榜，4 = 流行指数榜
+    func toplist(topId: Int = 26, limit: Int = 30) async throws -> [Track] {
+        let payload: [String: Any] = [
+            "comm": comm(needCookie: false),
+            "req_1": [
+                "module": "musicToplist.ToplistInfoServer",
+                "method": "GetDetail",
+                "param": [
+                    "topId": topId,
+                    "offset": 0,
+                    "num": limit,
+                    "period": "",
+                ],
+            ],
+        ]
+        let data = try module(try await post(payload))
+        guard let list = data["songInfoList"] as? [[String: Any]], !list.isEmpty else {
+            throw AppError("QQ 榜单解析失败")
+        }
+        return list.compactMap { Self.track(from: $0) }
+    }
+
+    // MARK: - 歌词（免登录，已实测）
+
+    /// 返回 (原文 LRC, 翻译 LRC?)；无歌词时原文为空串
+    func lyrics(mid: String) async throws -> (lrc: String, translation: String?) {
+        let resp = try await HTTPClient.shared.request(
+            "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg",
+            params: [
+                "songmid": mid,
+                "format": "json",
+                "nobase64": "1",
+                "g_tk": "5381",
+            ],
+            headers: ["Referer": "https://y.qq.com/"]
+        )
+        guard let root = try? JSONSerialization.jsonObject(with: resp.data) as? [String: Any] else {
+            throw AppError("QQ 歌词响应异常（HTTP \(resp.status)）")
+        }
+        let lrc = (root["lyric"] as? String) ?? ""
+        let trans = root["trans"] as? String
+        return (lrc, (trans?.isEmpty == false) ? trans : nil)
+    }
+
     // MARK: - JSON → Track
 
     static func track(from item: [String: Any]) -> Track? {
@@ -265,7 +311,14 @@ final class QQMusicAPI {
             singers = arr.compactMap { $0["name"] as? String }
         }
         var album: String?
-        if let a = item["album"] as? [String: Any] { album = a["name"] as? String }
+        var artwork: URL?
+        if let a = item["album"] as? [String: Any] {
+            album = a["name"] as? String
+            // 封面由专辑 mid 拼标准图床地址（T002 = 专辑图）
+            if let albumMid = a["mid"] as? String, !albumMid.isEmpty {
+                artwork = URL(string: "https://y.gtimg.cn/music/photo_new/T002R300x300M000\(albumMid).jpg")
+            }
+        }
         var mediaMid = mid
         if let file = item["file"] as? [String: Any], let m = file["media_mid"] as? String, !m.isEmpty {
             mediaMid = m
@@ -278,6 +331,7 @@ final class QQMusicAPI {
             artist: singers.isEmpty ? "未知歌手" : singers.joined(separator: " / "),
             album: album,
             duration: TimeInterval(interval),
+            artworkURL: artwork,
             qqSongMid: mid,
             qqMediaMid: mediaMid,
             qqSongType: 0,

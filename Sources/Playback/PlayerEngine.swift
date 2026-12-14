@@ -62,6 +62,7 @@ final class PlayerEngine: ObservableObject {
                     ListeningStats.shared.addSeconds(0.5, track: current)
                 }
                 self.pushNowPlaying()
+                self.syncLiveActivity(force: false)
             }
         }
 
@@ -121,12 +122,14 @@ final class PlayerEngine: ObservableObject {
         player.play()
         isPlaying = true
         pushNowPlaying()
+        syncLiveActivity(force: true)
     }
 
     func pause() {
         player.pause()
         isPlaying = false
         pushNowPlaying()
+        syncLiveActivity(force: true)
     }
 
     func next(auto: Bool = false) {
@@ -140,6 +143,7 @@ final class PlayerEngine: ObservableObject {
         } else if auto {
             isPlaying = false
             player.pause()
+            LiveActivityManager.shared.end()
         } else {
             index = 0
             load(queue[0])
@@ -165,6 +169,7 @@ final class PlayerEngine: ObservableObject {
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600)) { _ in }
         currentTime = target
         pushNowPlaying()
+        syncLiveActivity(force: true)
     }
 
     func toggleShuffle() {
@@ -189,6 +194,7 @@ final class PlayerEngine: ObservableObject {
         errorMessage = nil
         currentTime = 0
         duration = track.duration ?? 0
+        syncLiveActivity(force: true)
 
         let quality = AppConfig.qqQuality
 
@@ -221,9 +227,11 @@ final class PlayerEngine: ObservableObject {
                 ListeningStats.shared.recordPlay(track)
                 self.isLoading = false
                 self.pushNowPlaying()
+                self.syncLiveActivity(force: true)
             } catch {
                 self.isLoading = false
                 self.errorMessage = error.localizedDescription
+                LiveActivityManager.shared.end()
             }
         }
     }
@@ -249,6 +257,7 @@ final class PlayerEngine: ObservableObject {
                     self.isPlaying = false
                     self.isLoading = false
                     self.errorMessage = "这首歌所有音源都播不了，换一首试试"
+                    LiveActivityManager.shared.end()
                 }
             }
         }
@@ -265,6 +274,16 @@ final class PlayerEngine: ObservableObject {
         case .off:
             next(auto: true)
         }
+    }
+
+    private func syncLiveActivity(force: Bool) {
+        LiveActivityManager.shared.sync(
+            track: current,
+            isPlaying: isPlaying,
+            elapsed: currentTime,
+            duration: duration,
+            force: force
+        )
     }
 
     // MARK: - 系统集成

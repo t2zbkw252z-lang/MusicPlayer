@@ -3,8 +3,16 @@
 iOS 音乐播放器（SwiftUI，iOS 17+，iPhone 竖屏）。雾灰桌面 + 黑色唱片 + 一抹树莓红：
 播放时唱片转、唱针落，底栏是 Metal 折射的液态玻璃。
 
-**一个搜索框搜全部曲库，自动挑音质最好的那个播，不用你选。**
+**打开就有歌：今日推荐不用登录；一个搜索框搜全部曲库，自动挑音质最好的那个播，不用你选。**
 
+- **首页今日推荐**：推荐歌单、热歌榜、新歌速递、QQ 热歌榜、酷狗 TOP500，
+  全部免登录接口，打开就有音乐；每块独立加载，上次结果缓存秒开
+- **滚动歌词**：播放页点唱片或歌词键切换，同步滚动、点行跳转，
+  外语歌带翻译（QQ / 网易云 / 酷狗免登录歌词源）
+- **封面氛围背景**：播放页背景是封面重模糊 + 深罩，光晕染封面主色，
+  MiniPlayer 淡染呼应；无封面或降低透明度时回退原主题
+- **灵动岛 / 锁屏**：Live Activity 显示歌名、状态和自走进度，
+  不用 App Group，免费证书签名也能用
 - **本地音乐**：文件 App / iTunes 共享导入，Documents/Music 直接可读
 - **免费在线音乐**：Audius（免 key）、Jamendo（免费 client_id）、Internet Archive（公共领域）
 - **QQ / 网易云 / 酷狗**：扫码登录会员账号（设置 → 账号），统一搜索自动选源；
@@ -80,16 +88,22 @@ Sources/
   App/            MusicPlayerApp, RootView（液态玻璃底栏 + MiniPlayer）
   Config/         AppConfig（cookie / 音质 / guid）, QQQuality
   Design/         Theme（黑胶 token）, LiquidGlassTabBar + GlassLayout/Engine/Renderer,
-                  MicroControls（形变播放键/爱心/鼓轮计数）, AuroraShimmerText（极光流光字）
-  Models/         Track, AppError
+                  MicroControls（形变播放键/爱心/鼓轮计数）, AuroraShimmerText（极光流光字）,
+                  CoverColor（封面主色提取 + 氛围背景）
+  Models/         Track, Playlist, AppError
   Services/
     LocalLibrary / UnifiedSearch / StreamResolver / Favorites / ListeningStats
+    HomeService（首页免登录数据 + 缓存）, LyricsService（LRC 解析 + 三源歌词）
     Free/         AudiusClient, JamendoClient, ArchiveClient
     QQ/           QQMusicAPI, QQMediaLoader, QMCDecryptor, QQQRLogin
     NetEase/      NetEaseAPI, NetEaseQRLogin
     Kugou/        KugouAPI, KugouQRLogin
-  Playback/       PlayerEngine（AVPlayer + 锁屏 + 远程控制）, HeaderInjector
-  Views/          Library / Search / Queue / Stats / NowPlaying / Settings / QRLogin / TrackRow
+  Playback/       PlayerEngine（AVPlayer + 锁屏 + 远程控制）, HeaderInjector,
+                  LiveActivityManager（灵动岛同步）
+  Shared/         NowPlayingActivityAttributes（App 与扩展共享模型）
+  Views/          Home / PlaylistDetail / Library / Search / Queue / Stats /
+                  NowPlaying / Lyrics / Settings / QRLogin / TrackRow
+WidgetExtension/  MusicPlayerWidgets（灵动岛 + 锁屏 Live Activity）
 .github/workflows/build-ipa.yml
 ```
 
@@ -97,6 +111,9 @@ Sources/
 
 ## 版本
 
+- **2.4.0** 像个真正的 App：首页今日推荐（免登录推荐歌单/热歌榜/新歌速递/
+  QQ 热歌榜/酷狗 TOP500）、滚动同步歌词（带翻译）、封面氛围背景、
+  灵动岛 + 锁屏 Live Activity；QQ/网易云歌曲补封面
 - **2.3.0** 适配与质量：唱片/唱针/光晕全尺寸等比缩放、底栏高度由布局宽度派生（去掉 UIScreen 硬读）、
   Dynamic Type 全支持、触控目标 ≥44pt、VoiceOver 全覆盖、液态玻璃拆文件
 - **2.2.0** 统一搜索 + QQ/网易云/酷狗扫码登录、微形变控件、液态玻璃底栏、极光流光字

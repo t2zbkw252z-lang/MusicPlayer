@@ -5,12 +5,13 @@ extension Notification.Name {
 }
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case library, search, queue, stats, settings
+    case home, library, search, queue, stats, settings
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .home: return "首页"
         case .library: return "本地"
         case .search: return "搜索"
         case .queue: return "队列"
@@ -21,6 +22,7 @@ enum AppTab: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
+        case .home: return "house.fill"
         case .library: return "opticaldisc.fill"
         case .search: return "magnifyingglass"
         case .queue: return "list.bullet"
@@ -32,7 +34,7 @@ enum AppTab: String, CaseIterable, Identifiable {
 
 struct RootView: View {
     @EnvironmentObject private var player: PlayerEngine
-    @State private var tab: AppTab = .library
+    @State private var tab: AppTab = .home
     @State private var showNowPlaying = false
     @State private var drawerOpen = false
     @State private var toast: String? = nil
@@ -45,6 +47,7 @@ struct RootView: View {
 
             Group {
                 switch tab {
+                case .home: HomeView()
                 case .library: LibraryView()
                 case .search: SearchView()
                 case .queue: QueueView()
@@ -181,6 +184,8 @@ struct MiniPlayer: View {
     @EnvironmentObject private var player: PlayerEngine
     var onTap: () -> Void
 
+    @State private var tint: Color? = nil
+
     @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = 14
     @ScaledMetric(relativeTo: .caption) private var subtitleSize: CGFloat = 12
 
@@ -235,7 +240,17 @@ struct MiniPlayer: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background {
+            // 毛玻璃 + 一层封面主色淡染，和播放页氛围呼应，不抢液态玻璃底栏
+            ZStack {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                if let tint {
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .fill(tint.opacity(0.16))
+                }
+            }
+        }
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .stroke(Theme.hairline, lineWidth: 1)
@@ -254,6 +269,16 @@ struct MiniPlayer: View {
         }
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .onTapGesture { onTap() }
+        .task(id: player.current?.artworkURL) {
+            guard let url = player.current?.artworkURL else {
+                tint = nil
+                return
+            }
+            let color = await CoverColor.color(for: url)
+            if player.current?.artworkURL == url {
+                withAnimation(.easeInOut(duration: 0.6)) { tint = color }
+            }
+        }
     }
 
     private var progress: CGFloat {

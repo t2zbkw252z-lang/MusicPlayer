@@ -131,22 +131,33 @@ final class NetEaseAPI {
         return songs.compactMap { Self.track(from: $0) }
     }
 
+    /// 兼容两种歌曲结构：搜索/新歌速递是旧格式（artists/album/duration），
+    /// 歌单详情/榜单是 v3 格式（ar/al/dt，al 带 picUrl）。
     static func track(from item: [String: Any]) -> Track? {
         guard let id = item["id"] as? Int else { return nil }
         let name = (item["name"] as? String) ?? "未知歌曲"
         var singers: [String] = []
-        if let arr = item["artists"] as? [[String: Any]] {
+        if let arr = item["artists"] as? [[String: Any]] ?? item["ar"] as? [[String: Any]] {
             singers = arr.compactMap { $0["name"] as? String }.filter { !$0.isEmpty }
         }
         var album: String?
-        if let al = item["album"] as? [String: Any] {
+        var artwork: URL?
+        if let al = item["album"] as? [String: Any] ?? item["al"] as? [String: Any] {
             album = al["name"] as? String
+            if let pic = (al["picUrl"] as? String) ?? (al["blurPicUrl"] as? String),
+               !pic.isEmpty {
+                // 统一 https + 300px 缩略图，列表/背景都够用且省流量
+                var s = pic.replacingOccurrences(of: "http://", with: "https://")
+                if !s.contains("?") { s += "?param=300y300" }
+                artwork = URL(string: s)
+            }
         }
-        let duration = (item["duration"] as? Int) ?? 0
+        let durationMs = (item["duration"] as? Int) ?? (item["dt"] as? Int) ?? 0
         return Track(
             id: "netease:\(id)", source: .netease, title: name,
             artist: singers.isEmpty ? "未知歌手" : singers.joined(separator: " / "),
-            album: album, duration: duration > 0 ? Double(duration) / 1000 : nil,
+            album: album, duration: durationMs > 0 ? Double(durationMs) / 1000 : nil,
+            artworkURL: artwork,
             neteaseID: id
         )
     }
@@ -172,5 +183,87 @@ final class NetEaseAPI {
             }
         }
         throw lastError ?? AppError("网易云播放地址获取失败")
+    }
+
+    // MARK: - 首页（免登录：weapi 带 os=pc cookie 即可，已实测）
+
+    /// 推荐歌单（未登录是热门推荐，登录后是口味推荐）
+    func personalizedPlaylists(limit: Int = 12) async throws -> [Playlist] {
+        let root = try await weapi("/weapi/personalized/playlist", [
+            "limit": limit, "total": true, "n": 1000, "offset": 0,
+        ])
+        guard let result = root["result"] as? [[String: Any]] else {
+            throw AppError("网易云推荐歌单响应异常")
+        }
+        return result.compactMap { item in
+            guard let id = item["id"] as? Int else { return nil }
+            var artwork: URL?
+            if let pic = item["picUrl"] as? String, !pic.isEmpty {
+                var s = pic.replacingOccurrences(of: "http://", with: "https://")
+                if !s.contains("?") { s += "?param=300y300" }
+                artwork = URL(string: s)
+            }
+            let copywriter = (item["copywriter"] as? String) ?? ""
+            return Playlist(
+                id: "netease:\(id)", source: .netease,
+                title: (item["name"] as? String) ?? "未命名歌单",
+                subtitle: copywriter.isEmpty ? nil : copywriter,
+                artworkURL: artwork,
+                playCount: (item["playCount"] as? NSNumber)?.intValue,
+                trackCount: item["trackCount"] as? Int,
+                neteaseID: id
+            )
+        }
+    }
+
+    /// 歌单详情（榜单也是歌单：热歌榜 3778678 / 新歌榜 3779629 / 飙升榜 19723756）
+    func playlistDetail(id: Int, limit: Int = 100) async throws -> (playlist: Playlist, tracks: [Track]) {
+        let root = try await weapi("/weapi/v3/playlist/detail", [
+            "id": "\(id)", "n": limit, "s": 8,
+        ])
+        guard let pl = root["playlist"] as? [String: Any] else {
+            throw AppError("网易云歌单详情响应异常")
+        }
+        var artwork: URL?
+        if let cover = pl["coverImgUrl"] as? String, !cover.isEmpty {
+            var s = cover.replacingOccurrences(of: "http://", with: "https://")
+            if !s.contains("?") { s += "?param=300y300" }
+            artwork = URL(string: s)
+        }
+        let playlist = Playlist(
+            id: "netease:\(id)", source: .netease,
+            title: (pl["name"] as? String) ?? "歌单",
+            subtitle: pl["description"] as? String,
+            artworkURL: artwork,
+            playCount: (pl["playCount"] as? NSNumber)?.intValue,
+            trackCount: pl["trackCount"] as? Int,
+            neteaseID: id
+        )
+        let tracks = (pl["tracks"] as? [[String: Any]] ?? []).compactMap { Self.track(from: $0) }
+        return (playlist, tracks)
+    }
+
+    /// 新歌速递（areaId 0 = 全部）
+    func newSongs(limit: Int = 30) async throws -> [Track] {
+        let root = try await weapi("/weapi/v1/discovery/new/songs", [
+            "areaId": 0, "limit": limit, "offset": 0,
+        ])
+        guard let data = root["data"] as? [[String: Any]] else {
+            throw AppError("网易云新歌速递响应异常")
+        }
+        // 接口实际返回约 100 首，本地截断
+        return Array(data.compactMap { Self.track(from: $0) }.prefix(limit))
+    }
+
+    // MARK: - 歌词（免登录）
+
+    /// 返回 (原文 LRC, 翻译 LRC?)；无歌词时原文为空串
+    func lyrics(id: Int) async throws -> (lrc: String, translation: String?) {
+        let root = try await weapi("/weapi/song/lyric", [
+            "id": id, "lv": -1, "kv": -1, "tv": -1,
+        ])
+        let lrc = ((root["lrc"] as? [String: Any])?["lyric"] as? String) ?? ""
+        let trans = (root["tlyric"] as? [String: Any])?["lyric"] as? String
+        return (lrc, (trans?.isEmpty == false) ? trans : nil)
     }
 }

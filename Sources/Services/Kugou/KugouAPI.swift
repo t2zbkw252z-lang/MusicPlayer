@@ -103,4 +103,88 @@ final class KugouAPI {
         }
         throw AppError("酷狗拿不到播放地址（VIP 歌需在设置里登录酷狗）")
     }
+
+    // MARK: - 榜单（免登录，已实测）
+
+    /// 排行榜：8888 = 酷狗 TOP500，6666 = 飙升榜，23784 = 网络红歌榜
+    func chart(rankID: Int = 8888, limit: Int = 30) async throws -> [Track] {
+        let resp = try await HTTPClient.shared.request(
+            "http://mobilecdn.kugou.com/api/v3/rank/song",
+            params: [
+                "version": "9108", "ranktype": "1", "plat": "0",
+                "pagesize": String(limit), "rankid": String(rankID), "page": "1",
+            ],
+            headers: ["User-Agent": Self.ua]
+        )
+        guard let root = try? JSONSerialization.jsonObject(with: resp.data) as? [String: Any],
+              let data = root["data"] as? [String: Any],
+              let info = data["info"] as? [[String: Any]], !info.isEmpty else {
+            throw AppError("酷狗榜单响应异常（HTTP \(resp.status)）")
+        }
+        return info.compactMap { Self.chartTrack(from: $0) }
+    }
+
+    static func chartTrack(from item: [String: Any]) -> Track? {
+        // 首页免登录优先可播：320 hash → 普通 hash → SQ（SQ 多为 VIP 档）
+        let hash = (item["320hash"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            ?? (item["hash"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            ?? (item["sqhash"] as? String)
+        guard let hash, !hash.isEmpty else { return nil }
+        let name = clean((item["songname"] as? String) ?? "未知歌曲")
+        var singer = "未知歌手"
+        if let authors = item["authors"] as? [[String: Any]] {
+            let names = authors.compactMap { $0["author_name"] as? String }.filter { !$0.isEmpty }
+            if !names.isEmpty { singer = names.joined(separator: " / ") }
+        }
+        let duration = (item["duration"] as? Int) ?? 0
+        let albumID = (item["album_id"] as? String) ?? (item["album_id"] as? Int).map(String.init)
+        var artwork: URL?
+        if let cover = item["album_sizable_cover"] as? String, !cover.isEmpty {
+            artwork = URL(string: cover.replacingOccurrences(of: "{size}", with: "400"))
+        }
+        return Track(
+            id: "kugou:\(hash)", source: .kugou, title: name, artist: singer,
+            duration: duration > 0 ? Double(duration) : nil,
+            artworkURL: artwork, kugouHash: hash, kugouAlbumID: albumID
+        )
+    }
+
+    // MARK: - 歌词（免登录，已实测：search 拿 id+accesskey，download 拿 base64 LRC）
+
+    func lyrics(hash: String, duration: TimeInterval?) async throws -> String {
+        var params: [String: String] = [
+            "ver": "1", "man": "yes", "client": "mobi",
+            "keyword": "", "hash": hash,
+        ]
+        if let duration, duration > 0 {
+            params["duration"] = String(Int(duration * 1000))
+        }
+        let searchResp = try await HTTPClient.shared.request(
+            "http://lyrics.kugou.com/search",
+            params: params,
+            headers: ["User-Agent": Self.ua]
+        )
+        guard let root = try? JSONSerialization.jsonObject(with: searchResp.data) as? [String: Any],
+              let candidates = root["candidates"] as? [[String: Any]],
+              let first = candidates.first,
+              let id = (first["id"] as? String) ?? (first["id"] as? Int).map(String.init),
+              let accesskey = first["accesskey"] as? String else {
+            throw AppError("酷狗没有这首歌的歌词")
+        }
+        let dlResp = try await HTTPClient.shared.request(
+            "http://lyrics.kugou.com/download",
+            params: [
+                "ver": "1", "client": "pc", "id": id,
+                "accesskey": accesskey, "fmt": "lrc", "charset": "utf8",
+            ],
+            headers: ["User-Agent": Self.ua]
+        )
+        guard let dl = try? JSONSerialization.jsonObject(with: dlResp.data) as? [String: Any],
+              let content = dl["content"] as? String,
+              let data = Data(base64Encoded: content),
+              let text = String(data: data, encoding: .utf8) else {
+            throw AppError("酷狗歌词下载失败")
+        }
+        return text
+    }
 }
