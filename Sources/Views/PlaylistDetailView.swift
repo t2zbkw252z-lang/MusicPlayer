@@ -16,6 +16,12 @@ struct PlaylistDetailView: View {
     var listDeferred: Bool = false
     /// overlay 呈现时的关闭回调；nil 时走 sheet dismiss
     var onClose: (() -> Void)? = nil
+    /// 头部封面槽位的真实全局 frame 上报：形变 hero 以此为落点，
+    /// 不再硬编码坐标（安全区/机型变化时硬编码必然错位）
+    var onArtworkFrame: ((CGRect) -> Void)? = nil
+    /// 头部文字（标题/元信息/播放全部/关闭钮）不透明度：
+    /// 形变时延后淡入，避免与首页标题叠影；封面槽位不受影响
+    var headerOpacity: CGFloat = 1
     @EnvironmentObject private var player: PlayerEngine
     @Environment(\.dismiss) private var dismiss
 
@@ -53,6 +59,7 @@ struct PlaylistDetailView: View {
             .buttonStyle(.plain)
             .padding(.trailing, 15)
             .padding(.top, 11)
+            .opacity(headerOpacity)
             .accessibilityLabel("关闭歌单")
         }
         .task { await load() }
@@ -92,6 +99,7 @@ struct PlaylistDetailView: View {
                     .accessibilityHidden(tracks.isEmpty)
                 }
             }
+            .opacity(headerOpacity)
             Spacer(minLength: 30)
         }
         .padding(.horizontal, 20)
@@ -118,6 +126,17 @@ struct PlaylistDetailView: View {
         )
         .shadow(color: .black.opacity(0.14), radius: 14, y: 7)
         .opacity(artworkHidden ? 0 : 1)
+        .background(
+            // 上报槽位真实全局 frame 给形变层作 hero 落点；
+            // 只在实质变化时回调，避免逐帧写父级状态
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { onArtworkFrame?(geo.frame(in: .global)) }
+                    .onChange(of: geo.frame(in: .global)) { _, frame in
+                        onArtworkFrame?(frame)
+                    }
+            }
+        )
         .accessibilityHidden(true)
     }
 
@@ -178,17 +197,37 @@ struct PlaylistDetailView: View {
         }
     }
 
-    /// 形变期间的骨架占位行：纯色块零图片零手势，落定后换真列表
+    /// 形变期间的骨架占位行：与真实 TrackRow 同几何同色系
+    /// （面板底 + 封面块 + 两条文字条），落定换真列表时不跳版、
+    /// 不突兀；零图片零手势，深浅模式随 Theme 自动适配
     private var skeletonRows: some View {
         VStack(spacing: 8) {
-            ForEach(0..<6, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
-                    .fill(Theme.panel)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
-                            .stroke(Theme.hairline, lineWidth: 1)
-                    )
-                    .frame(height: 64)
+            ForEach(0..<6, id: \.self) { index in
+                HStack(spacing: 13) {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .fill(Theme.ink3.opacity(0.28))
+                        .frame(width: 48, height: 48)
+                    VStack(alignment: .leading, spacing: 7) {
+                        Capsule()
+                            .fill(Theme.ink3.opacity(0.32))
+                            .frame(width: [150, 110, 175, 95, 135, 120][index], height: 13)
+                        Capsule()
+                            .fill(Theme.ink3.opacity(0.20))
+                            .frame(width: [86, 64, 98, 58, 76, 70][index], height: 10)
+                    }
+                    Spacer(minLength: 6)
+                    Capsule()
+                        .fill(Theme.ink3.opacity(0.18))
+                        .frame(width: 30, height: 10)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Theme.panel,
+                            in: RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
+                        .stroke(Theme.hairline, lineWidth: 1)
+                )
             }
             Spacer(minLength: 0)
         }

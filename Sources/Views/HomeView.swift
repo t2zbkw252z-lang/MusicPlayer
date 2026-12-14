@@ -664,13 +664,20 @@ private struct PlaylistMorphOverlayView: View {
     /// 列表是否已全量挂载过：打开落定后置位；未落定就关闭时
     /// 保持骨架，不在关闭形变中途突然挂载几百行
     @State private var listMounted = false
+    /// 详情头部封面槽位的真实全局 frame（详情页布局后上报）。
+    /// hero 落点以此为准：2.4.7 安全区修复后详情头部实际位置
+    /// 与旧硬编码 (20,26) 脱钩，hero 飞到列表中间、落定才跳位
+    @State private var slotGlobal: CGRect?
 
     var body: some View {
         GeometryReader { geo in
             let origin = geo.frame(in: .global).origin
-            // 详情头部封面位置（与 PlaylistDetailView.header 的
-            // padding .horizontal 20 / .top 26 / 116×116 对齐）
-            let toFrame = CGRect(x: 20, y: 26, width: 116, height: 116)
+            // 落点 = 真实槽位（换算到 overlay 坐标）；首帧槽位
+            // 尚未上报时退回旧估算，弹簧首帧 dt=0 不移动，
+            // 上报到达后即以真实槽位为准，无可见跳变
+            let toFrame = slotGlobal.map {
+                $0.offsetBy(dx: -origin.x, dy: -origin.y)
+            } ?? CGRect(x: 20, y: 26, width: 116, height: 116)
             // 起点 frame 无效（VoiceOver 打开/取不到）时退化为原地淡入
             let validFrom = fromGlobal.flatMap {
                 $0.width > 1 && $0.height > 1 ? $0 : nil
@@ -682,13 +689,16 @@ private struct PlaylistMorphOverlayView: View {
                 // 同帧步进：先推进弹簧再读值渲染，无一帧滞后
                 let _ = engine.step(now: context.date.timeIntervalSinceReferenceDate)
                 ZStack {
-                    // 不透明底：比内容先到位（sContent×3 快速拉满），
-                    // 形变全程首页不透出，列表行不与首页行叠影；
-                    // 关闭时内容先淡走、底最后才透，同样干净。
-                    // 纯画布色不用 CanvasBackground（会撑满屏顶进状态栏）。
+                    // 不透明底：sContent×6 快速拉满（打开时底先于
+                    // 标题到位，首页标题不透出叠影；关闭时内容先
+                    // 淡走、底最后才透）。纯画布色不用
+                    // CanvasBackground（会撑满屏顶进状态栏）。
                     // contentShape 吞掉触摸，首页滚动不被穿透触发。
+                    // 落定后取整 1，杜绝残余半透明造成的滚动重影。
                     Theme.canvas
-                        .opacity(min(1, max(0, engine.sContent.x * 3)))
+                        .opacity(settled && engine.isOpen
+                                 ? 1
+                                 : min(1, max(0, engine.sContent.x * 6)))
                         .contentShape(Rectangle())
 
                     PlaylistDetailView(
@@ -697,15 +707,37 @@ private struct PlaylistMorphOverlayView: View {
                         // 详情在底栏/MiniPlayer 之下，列表底部留白避开遮挡
                         bottomInset: player.current != nil ? 150 : 96,
                         // 只让列表内容上浮，头部不动：hero 落点与头部
-                        // 封面槽位全程严格对齐，不浮在列表上错位
-                        contentOffsetY: CGFloat(1 - engine.sRows.x) * 26,
+                        // 封面槽位全程严格对齐，不浮在列表上错位；
+                        // 落定后偏移取整 0，滚动无残余错位
+                        contentOffsetY: settled && engine.isOpen
+                            ? 0
+                            : CGFloat(1 - engine.sRows.x) * 26,
                         // 打开形变期间列表延迟挂载（骨架占位），
                         // 落定后全量；关闭时列表已在，只做淡出上浮
                         listDeferred: !listMounted,
-                        onClose: onClose
+                        onClose: onClose,
+                        onArtworkFrame: { frame in
+                            // 只在实质变化时写状态，避免布局期
+                            // 高频回调重渲染形变层
+                            if let old = slotGlobal,
+                               abs(old.minX - frame.minX) < 0.5,
+                               abs(old.minY - frame.minY) < 0.5,
+                               abs(old.width - frame.width) < 0.5,
+                               abs(old.height - frame.height) < 0.5 {
+                                return
+                            }
+                            slotGlobal = frame
+                        },
+                        // 头部文字延后淡入：底色拉满后标题才浮现，
+                        // 不与首页「今日推荐」叠影；关闭时先淡走
+                        headerOpacity: settled && engine.isOpen
+                            ? 1
+                            : min(1, max(0, (engine.sContent.x - 0.35) / 0.65))
                     )
                     .environmentObject(player)
-                    .opacity(min(1, max(0, engine.sContent.x)))
+                    .opacity(settled && engine.isOpen
+                             ? 1
+                             : min(1, max(0, engine.sContent.x)))
 
                     FluidHeroArtwork(
                         artworkURL: playlist.artworkURL,
