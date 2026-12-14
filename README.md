@@ -162,3 +162,4 @@ WidgetExtension/  MusicPlayerWidgets（灵动岛 + 锁屏 Live Activity）
 - 仅 iPhone 竖屏（设计取向，未做 iPad/横屏）
 
 <!-- ci retrigger 2026-12-14 -->
+<!-- ci retrigger 2 -->
