@@ -59,6 +59,7 @@ struct MorphPlayButton: View {
                     )
                 )
                 .shadow(color: Theme.accent.opacity(0.45), radius: diameter * 0.23, y: diameter * 0.1)
+                .frame(width: diameter, height: diameter)
             if isLoading {
                 ProgressView().tint(.white)
             } else {
@@ -72,7 +73,9 @@ struct MorphPlayButton: View {
                     .offset(x: isPlaying ? 0 : glyph * 0.094)
             }
         }
-        .frame(width: diameter, height: diameter)
+        // 视觉直径不变，触控区不小于 HIG 下限 44
+        .frame(width: max(diameter, Theme.minTouch),
+               height: max(diameter, Theme.minTouch))
         .scaleEffect(pressed ? 0.91 : 1)
         .contentShape(Circle())
         .gesture(
@@ -89,11 +92,13 @@ struct MorphPlayButton: View {
         )
         .animation(.crisp, value: isPlaying)
         .accessibilityLabel(isPlaying ? "暂停" : "播放")
+        .accessibilityAddTraits(.isButton)
     }
 }
 
 /// 普通图标按钮的按压微形变（上一首/下一首等）：同 0.09 / 0.91 / crisp。
 struct PressDeform<Content: View>: View {
+    let label: String
     let action: () -> Void
     @ViewBuilder let content: () -> Content
     @State private var pressed = false
@@ -114,6 +119,8 @@ struct PressDeform<Content: View>: View {
                         action()
                     }
             )
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -149,11 +156,14 @@ struct HeartLikeButton: View {
                 .scaleEffect(isLiked ? 1 : 0.5)
         }
         .scaleEffect(heartScale)
-        .frame(width: size + 16, height: size + 16)
+        // 视觉不变，触控区不小于 HIG 下限 44
+        .frame(width: max(size + 16, Theme.minTouch),
+               height: max(size + 16, Theme.minTouch))
         .contentShape(Rectangle())
         .onTapGesture { runToggle() }
         .onChange(of: liked) { _, new in shownLiked = new }
         .accessibilityLabel(isLiked ? "取消喜欢" : "喜欢")
+        .accessibilityAddTraits(.isButton)
     }
 
     private func runToggle() {

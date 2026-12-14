@@ -116,6 +116,7 @@ struct AuroraShimmerText: View {
                 }
         )
         .accessibilityLabel(text)
+        .accessibilityAddTraits(.isStaticText)
     }
 
     private func draw(_ ctx: inout GraphicsContext, size: CGSize, now: Date) {

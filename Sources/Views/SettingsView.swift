@@ -18,6 +18,12 @@ struct SettingsView: View {
     @State private var confirmResetStats = false
     @State private var loginProvider: LoginProvider?
 
+    @ScaledMetric(relativeTo: .footnote) private var segmentFontSize: CGFloat = 13.5
+    @ScaledMetric(relativeTo: .caption) private var captionFontSize: CGFloat = 12.5
+    @ScaledMetric(relativeTo: .caption2) private var qualityFontSize: CGFloat = 11.5
+    @ScaledMetric(relativeTo: .subheadline) private var bodyFontSize: CGFloat = 14.5
+    @ScaledMetric(relativeTo: .subheadline) private var fieldFontSize: CGFloat = 14
+
     var body: some View {
         VStack(spacing: 0) {
             PageHeader(title: "设置", subtitle: "黑胶 · 你的唱机")
@@ -30,7 +36,7 @@ struct SettingsView: View {
                     storageCard
                     aboutCard
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.pagePadding)
                 .padding(.bottom, 16)
             }
         }
@@ -76,11 +82,11 @@ struct SettingsView: View {
                             }
                         } label: {
                             Text(title)
-                                .font(.system(size: 13.5, weight: .bold))
+                                .font(.system(size: segmentFontSize, weight: .bold))
                                 .foregroundStyle(appearance == value ? Theme.onAccent : Theme.ink2)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 9)
+                                .frame(maxWidth: .infinity, minHeight: Theme.minTouch)
                                 .background(appearance == value ? Theme.accent : Color.clear, in: Capsule())
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                     }
@@ -96,7 +102,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 SectionTitle(text: "账号")
                 Text("登录你的会员账号，搜歌时自动用音质最好的那个播，不用你选。")
-                    .font(.system(size: 12.5))
+                    .font(.system(size: captionFontSize))
                     .foregroundStyle(Theme.ink2)
 
                 accountRow(
@@ -132,11 +138,11 @@ struct SettingsView: View {
                             qqQuality = quality.rawValue
                         } label: {
                             Text(quality.title)
-                                .font(.system(size: 11.5, weight: .bold))
+                                .font(.system(size: qualityFontSize, weight: .bold))
                                 .foregroundStyle(qqQuality == quality.rawValue ? Theme.onAccent : Theme.ink2)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, minHeight: Theme.minTouch)
                                 .background(qqQuality == quality.rawValue ? Theme.accent : Color.clear, in: Capsule())
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                     }
@@ -147,7 +153,7 @@ struct SettingsView: View {
                 DisclosureGroup {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("扫码登不上时，可以手动粘贴 Cookie 兜底。")
-                            .font(.system(size: 12))
+                            .font(.caption)
                             .foregroundStyle(Theme.ink2)
                         cookieField(title: "QQ Cookie", text: $qqCookie)
                         cookieField(title: "网易云 Cookie（MUSIC_U）", text: $neteaseCookie)
@@ -156,15 +162,17 @@ struct SettingsView: View {
                             showCookieGuide = true
                         } label: {
                             Label("怎么抓 QQ Cookie", systemImage: "questionmark.circle")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.footnote.weight(.semibold))
                                 .foregroundStyle(Theme.accent)
+                                .frame(minHeight: Theme.minTouch)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                     .padding(.top, 8)
                 } label: {
                     Text("手动 Cookie（兜底）")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(.system(size: segmentFontSize, weight: .semibold))
                         .foregroundStyle(Theme.ink2)
                 }
                 .tint(Theme.accent)
@@ -178,30 +186,35 @@ struct SettingsView: View {
             Image(systemName: loggedIn ? "checkmark.seal.fill" : "person.crop.circle")
                 .font(.system(size: 22))
                 .foregroundStyle(loggedIn ? Theme.accent : Theme.ink3)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(provider.title)
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(Theme.ink)
                 Text(detail)
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundStyle(Theme.ink2)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             Spacer()
             if loggedIn {
                 Button("退出") { logout() }
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(Theme.ink2)
+                    .frame(minWidth: Theme.minTouch, minHeight: Theme.minTouch)
+                    .contentShape(Rectangle())
                     .buttonStyle(.plain)
             }
             Button(loggedIn ? "重新扫码" : "扫码登录") {
                 loginProvider = provider
             }
-            .font(.system(size: 13.5, weight: .bold))
+            .font(.system(size: segmentFontSize, weight: .bold))
             .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .frame(minHeight: Theme.minTouch)
             .background(Theme.accent, in: Capsule())
+            .contentShape(Capsule())
             .buttonStyle(.plain)
         }
     }
@@ -209,13 +222,13 @@ struct SettingsView: View {
     private func cookieField(title: String, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.ink2)
             TextField("粘贴整段 Cookie", text: text, axis: .vertical)
                 .lineLimit(2...6)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .font(.system(size: 12, design: .monospaced))
+                .font(.system(.caption, design: .monospaced))
                 .foregroundStyle(Theme.ink)
                 .padding(12)
                 .background(Theme.panelRaised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -231,7 +244,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 SectionTitle(text: "Jamendo 免费曲库")
                 TextField("client_id", text: $jamendoID)
-                    .font(.system(size: 14))
+                    .font(.system(size: fieldFontSize))
                     .foregroundStyle(Theme.ink)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -243,7 +256,7 @@ struct SettingsView: View {
                             .stroke(Theme.hairline, lineWidth: 1)
                     )
                 Text("developer.jamendo.com 注册即得，免费额度足够个人使用。Audius 和 Archive 不需要任何 key。")
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundStyle(Theme.ink2)
                     .lineSpacing(2)
             }
@@ -256,37 +269,41 @@ struct SettingsView: View {
                 SectionTitle(text: "存储与数据")
                 HStack {
                     Text("解密缓存")
-                        .font(.system(size: 14.5, weight: .medium))
+                        .font(.system(size: bodyFontSize, weight: .medium))
                         .foregroundStyle(Theme.ink)
                     Spacer()
                     Text(cacheText)
-                        .font(.system(size: 13, design: .monospaced))
+                        .font(.system(.footnote, design: .monospaced))
                         .foregroundStyle(Theme.ink2)
                     Button("清空") {
                         QQMediaLoader.shared.clearCache()
                         refreshCache()
                     }
-                    .font(.system(size: 13.5, weight: .bold))
+                    .font(.system(size: segmentFontSize, weight: .bold))
                     .foregroundStyle(Theme.accent)
+                    .frame(minWidth: Theme.minTouch, minHeight: Theme.minTouch)
+                    .contentShape(Rectangle())
                     .buttonStyle(.plain)
-                    .padding(.leading, 10)
+                    .padding(.leading, 2)
                 }
                 Divider().overlay(Theme.hairline)
                 HStack {
                     Text("听歌统计")
-                        .font(.system(size: 14.5, weight: .medium))
+                        .font(.system(size: bodyFontSize, weight: .medium))
                         .foregroundStyle(Theme.ink)
                     Spacer()
                     Text("\(stats.totalPlays) 次播放")
-                        .font(.system(size: 13, design: .monospaced))
+                        .font(.system(.footnote, design: .monospaced))
                         .foregroundStyle(Theme.ink2)
                     Button("清空") {
                         confirmResetStats = true
                     }
-                    .font(.system(size: 13.5, weight: .bold))
+                    .font(.system(size: segmentFontSize, weight: .bold))
                     .foregroundStyle(Theme.accent)
+                    .frame(minWidth: Theme.minTouch, minHeight: Theme.minTouch)
+                    .contentShape(Rectangle())
                     .buttonStyle(.plain)
-                    .padding(.leading, 10)
+                    .padding(.leading, 2)
                 }
             }
         }
@@ -298,12 +315,13 @@ struct SettingsView: View {
                 SectionTitle(text: "关于")
                 HStack(spacing: 14) {
                     VinylDisc(artworkURL: nil, size: 52)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("黑胶")
-                            .font(.system(size: 17, weight: .bold, design: .rounded))
+                            .font(.system(.headline, design: .rounded).weight(.bold))
                             .foregroundStyle(Theme.ink)
                         Text("全部曲库一起搜，自动挑最好的音质")
-                            .font(.system(size: 12.5))
+                            .font(.system(size: captionFontSize))
                             .foregroundStyle(Theme.ink2)
                     }
                     Spacer()
@@ -311,25 +329,31 @@ struct SettingsView: View {
                 Divider().overlay(Theme.hairline)
                 HStack {
                     Text("版本")
-                        .font(.system(size: 14.5, weight: .medium))
+                        .font(.system(size: bodyFontSize, weight: .medium))
                         .foregroundStyle(Theme.ink)
                     Spacer()
-                    Text("2.2.0")
-                        .font(.system(size: 13, design: .monospaced))
+                    Text(appVersion)
+                        .font(.system(.footnote, design: .monospaced))
                         .foregroundStyle(Theme.ink2)
                 }
                 HStack {
                     Text("guid")
-                        .font(.system(size: 14.5, weight: .medium))
+                        .font(.system(size: bodyFontSize, weight: .medium))
                         .foregroundStyle(Theme.ink)
                     Spacer()
                     Text(AppConfig.qqGUID)
-                        .font(.system(size: 11.5, design: .monospaced))
+                        .font(.system(size: qualityFontSize, design: .monospaced))
                         .foregroundStyle(Theme.ink2)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
         }
+    }
+
+    /// 版本号以工程配置为准（project.yml），不在界面里写死
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
     }
 
     private func refreshCache() {
@@ -343,6 +367,9 @@ struct CookieGuideView: View {
     @Environment(\.dismiss) private var dismiss
     var onClose: () -> Void
 
+    @ScaledMetric(relativeTo: .subheadline) private var stepFontSize: CGFloat = 14
+    @ScaledMetric(relativeTo: .caption) private var monoFontSize: CGFloat = 12.5
+
     var body: some View {
         ZStack {
             CanvasBackground()
@@ -350,8 +377,10 @@ struct CookieGuideView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
                         Text("抓 QQ 音乐 Cookie")
-                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .font(.system(.title2, design: .rounded).weight(.bold))
                             .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         Spacer()
                         Button {
                             onClose()
@@ -363,8 +392,12 @@ struct CookieGuideView: View {
                                 .frame(width: 34, height: 34)
                                 .background(Theme.panelRaised, in: Circle())
                                 .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
+                                // 视觉 34，触控区补到 HIG 下限 44
+                                .frame(width: Theme.minTouch, height: Theme.minTouch)
+                                .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("关闭")
                     }
 
                     GlassCard {
@@ -381,13 +414,13 @@ struct CookieGuideView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             SectionTitle(text: "必需的字段")
                             Text("uin=o0123456789（或纯数字）\nqm_keyst=Q_H_L_...\nqqmusic_key=Q_H_L_...")
-                                .font(.system(size: 12.5, design: .monospaced))
+                                .font(.system(size: monoFontSize, design: .monospaced))
                                 .foregroundStyle(Theme.ink)
                                 .padding(12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             Text("要点：qm_keyst 决定会员权限；uin 必须是同一账号。缺 uin 时接口会按匿名处理，只能拿 128k 试听。")
-                                .font(.system(size: 12.5))
+                                .font(.system(size: monoFontSize))
                                 .foregroundStyle(Theme.ink2)
                                 .lineSpacing(2)
                         }
@@ -406,7 +439,7 @@ struct CookieGuideView: View {
                 .frame(width: 22, height: 22)
                 .background(Theme.accent, in: Circle())
             Text(text)
-                .font(.system(size: 14))
+                .font(.system(size: stepFontSize))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)

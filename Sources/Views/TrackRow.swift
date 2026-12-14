@@ -6,6 +6,10 @@ struct TrackRow: View {
     var isPlaying: Bool = false
     @ObservedObject private var favorites = Favorites.shared
 
+    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = 15
+    @ScaledMetric(relativeTo: .caption) private var subtitleSize: CGFloat = 12.5
+    @ScaledMetric(relativeTo: .caption) private var durationSize: CGFloat = 12
+
     var body: some View {
         HStack(spacing: 13) {
             ZStack {
@@ -30,18 +34,19 @@ struct TrackRow: View {
                 }
             }
             .frame(width: 48, height: 48)
+            .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(track.title)
-                    .font(.system(size: 15, weight: isCurrent ? .bold : .semibold))
+                    .font(.system(size: titleSize, weight: isCurrent ? .bold : .semibold))
                     .foregroundStyle(isCurrent ? Theme.accent : Theme.ink)
                     .lineLimit(1)
-                HStack(spacing: 7) {
-                    Text(track.subtitle)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(Theme.ink2)
-                        .lineLimit(1)
-                }
+                    .minimumScaleFactor(0.85)
+                Text(track.subtitle)
+                    .font(.system(size: subtitleSize))
+                    .foregroundStyle(Theme.ink2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
 
             Spacer(minLength: 6)
@@ -50,20 +55,24 @@ struct TrackRow: View {
                 Image(systemName: "heart.fill")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
             }
 
             Text(track.durationText)
-                .font(.system(size: 12, design: .monospaced))
+                .font(.system(size: durationSize, design: .monospaced))
                 .foregroundStyle(Theme.ink3)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Theme.panel,
+                    in: RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
                 .stroke(isCurrent ? Theme.accent.opacity(0.55) : Theme.hairline,
                         lineWidth: isCurrent ? 1.5 : 1)
         )
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(isCurrent ? (isPlaying ? "正在播放" : "已暂停") : "")
     }
 }

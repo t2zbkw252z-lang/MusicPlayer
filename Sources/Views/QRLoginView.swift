@@ -75,81 +75,96 @@ struct QRLoginView: View {
     @State private var session: QRLoginSession?
     @State private var pollTask: Task<Void, Never>?
 
-    var body: some View {
-        ZStack {
-            CanvasBackground()
-            VStack(spacing: 20) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("登录\(provider.title)")
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .foregroundStyle(Theme.ink)
-                        Text(provider.scanHint)
-                            .font(.system(size: 13))
-                            .foregroundStyle(Theme.ink2)
-                    }
-                    Spacer()
-                    Button {
-                        pollTask?.cancel()
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(Theme.ink)
-                            .frame(width: 34, height: 34)
-                            .background(Theme.panelRaised, in: Circle())
-                            .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                }
+    @ScaledMetric(relativeTo: .title2) private var titleSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .subheadline) private var statusSize: CGFloat = 14
 
-                GlassCard(padding: 22) {
-                    VStack(spacing: 16) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(Color.white)
-                                .frame(width: 232, height: 232)
-                            if let image {
-                                Image(uiImage: image)
-                                    .resizable()
-                                    .interpolation(.none)
-                                    .frame(width: 208, height: 208)
-                            } else {
-                                ProgressView().tint(Theme.accent)
-                            }
-                            if expired {
+    var body: some View {
+        GeometryReader { geo in
+            // 二维码底板随屏宽缩放：小屏不溢出，大屏封顶 260 保证扫码距离
+            let plate = min(geo.size.width - 64, 260)
+
+            ZStack {
+                CanvasBackground()
+                VStack(spacing: 20) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("登录\(provider.title)")
+                                .font(.system(size: titleSize, weight: .bold, design: .rounded))
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                            Text(provider.scanHint)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.ink2)
+                        }
+                        Spacer()
+                        Button {
+                            pollTask?.cancel()
+                            dismiss()
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(Theme.ink)
+                                .frame(width: 34, height: 34)
+                                .background(Theme.panelRaised, in: Circle())
+                                .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
+                                // 视觉 34，触控区补到 HIG 下限 44
+                                .frame(width: Theme.minTouch, height: Theme.minTouch)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("关闭")
+                    }
+
+                    GlassCard(padding: 22) {
+                        VStack(spacing: 16) {
+                            ZStack {
                                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .fill(Color.black.opacity(0.55))
-                                    .frame(width: 232, height: 232)
-                                VStack(spacing: 8) {
-                                    Image(systemName: "arrow.clockwise")
-                                        .font(.system(size: 26, weight: .bold))
-                                        .foregroundStyle(.white)
-                                    Text("二维码已过期，点我刷新")
-                                        .font(.system(size: 13, weight: .bold))
-                                        .foregroundStyle(.white)
+                                    .fill(Color.white)
+                                    .frame(width: plate, height: plate)
+                                if let image {
+                                    Image(uiImage: image)
+                                        .resizable()
+                                        .interpolation(.none)
+                                        .frame(width: plate - 24, height: plate - 24)
+                                        .accessibilityLabel("登录二维码")
+                                } else {
+                                    ProgressView().tint(Theme.accent)
+                                }
+                                if expired {
+                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                        .fill(Color.black.opacity(0.55))
+                                        .frame(width: plate, height: plate)
+                                    VStack(spacing: 8) {
+                                        Image(systemName: "arrow.clockwise")
+                                            .font(.system(size: 26, weight: .bold))
+                                            .foregroundStyle(.white)
+                                        Text("二维码已过期，点我刷新")
+                                            .font(.footnote.weight(.bold))
+                                            .foregroundStyle(.white)
+                                    }
                                 }
                             }
+                            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .onTapGesture { if expired { restart() } }
+
+                            Text(statusText)
+                                .font(.system(size: statusSize, weight: .semibold))
+                                .foregroundStyle(Theme.ink)
+                                .multilineTextAlignment(.center)
                         }
-                        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .onTapGesture { if expired { restart() } }
-
-                        Text(statusText)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Theme.ink)
-                            .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
                     }
-                    .frame(maxWidth: .infinity)
+
+                    Text("登录只存在这台手机上，用来拿你自己账号的会员音质。")
+                        .font(.caption)
+                        .foregroundStyle(Theme.ink2)
+                        .multilineTextAlignment(.center)
+
+                    Spacer()
                 }
-
-                Text("登录只存在这台手机上，用来拿你自己账号的会员音质。")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.ink2)
-                    .multilineTextAlignment(.center)
-
-                Spacer()
+                .padding(20)
             }
-            .padding(20)
         }
         .onAppear { restart() }
         .onDisappear { pollTask?.cancel() }

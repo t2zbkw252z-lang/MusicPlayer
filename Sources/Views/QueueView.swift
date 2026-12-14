@@ -3,6 +3,8 @@ import SwiftUI
 struct QueueView: View {
     @EnvironmentObject private var player: PlayerEngine
 
+    @ScaledMetric(relativeTo: .footnote) private var indexFontSize: CGFloat = 13
+
     var body: some View {
         VStack(spacing: 0) {
             PageHeader(
@@ -10,10 +12,18 @@ struct QueueView: View {
                 subtitle: player.queue.isEmpty ? "接下来放什么" : headerText,
                 trailing: AnyView(
                     HStack(spacing: 10) {
-                        modeButton(icon: "shuffle", active: player.shuffle) {
+                        modeButton(
+                            icon: "shuffle",
+                            label: player.shuffle ? "随机播放，已开启" : "随机播放，已关闭",
+                            active: player.shuffle
+                        ) {
                             player.toggleShuffle()
                         }
-                        modeButton(icon: player.repeatMode.symbol, active: player.repeatMode != .off) {
+                        modeButton(
+                            icon: player.repeatMode.symbol,
+                            label: "循环播放，\(player.repeatMode.title)",
+                            active: player.repeatMode != .off
+                        ) {
                             player.cycleRepeat()
                         }
                     }
@@ -54,7 +64,7 @@ struct QueueView: View {
         } label: {
             HStack(spacing: 10) {
                 Text("\(idx + 1)")
-                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+                    .font(.system(size: indexFontSize, weight: .bold, design: .monospaced))
                     .foregroundStyle(isCurrent ? Theme.accent : Theme.ink3)
                     .frame(width: 26)
                 TrackRow(track: track, isCurrent: isCurrent, isPlaying: player.isPlaying)
@@ -69,7 +79,8 @@ struct QueueView: View {
         return text
     }
 
-    private func modeButton(icon: String, active: Bool, action: @escaping () -> Void) -> some View {
+    private func modeButton(icon: String, label: String, active: Bool,
+                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .semibold))
@@ -78,7 +89,11 @@ struct QueueView: View {
                 .background(active ? Theme.accent : Theme.panelRaised, in: Circle())
                 .overlay(Circle().stroke(Theme.hairline, lineWidth: active ? 0 : 1))
                 .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
+                // 视觉 40，触控区补到 HIG 下限 44
+                .frame(width: Theme.minTouch, height: Theme.minTouch)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }

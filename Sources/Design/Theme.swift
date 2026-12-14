@@ -39,6 +39,16 @@ enum Theme {
     /// 唱片本体
     static let vinyl = Color(light: 0x17171A, dark: 0x0A0A0C)
     static let vinylGroove = Color.white.opacity(0.07)
+
+    // MARK: 布局 token（全 App 共用，适配只改这里）
+    /// 页面左右边距
+    static let pagePadding: CGFloat = 16
+    /// 玻璃卡片圆角
+    static let cardRadius: CGFloat = 22
+    /// 歌曲行圆角
+    static let rowRadius: CGFloat = 20
+    /// HIG 最小触控目标
+    static let minTouch: CGFloat = 44
 }
 
 // MARK: - 通用组件
@@ -70,16 +80,23 @@ struct PageHeader: View {
     var subtitle: String? = nil
     var trailing: AnyView? = nil
 
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 32
+    @ScaledMetric(relativeTo: .footnote) private var subtitleSize: CGFloat = 13
+
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .font(.system(size: titleSize, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 13))
+                        .font(.system(size: subtitleSize))
                         .foregroundStyle(Theme.ink2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
             Spacer()
@@ -93,6 +110,7 @@ struct PageHeader: View {
 
 struct HeaderIconButton: View {
     let systemImage: String
+    let label: String
     var action: () -> Void
 
     var body: some View {
@@ -104,8 +122,12 @@ struct HeaderIconButton: View {
                 .background(Theme.panelRaised, in: Circle())
                 .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
                 .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
+                // 视觉 40，触控区补到 HIG 下限 44
+                .frame(width: Theme.minTouch, height: Theme.minTouch)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }
 
@@ -117,9 +139,10 @@ struct GlassCard<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Theme.panel,
+                        in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                     .stroke(Theme.hairline, lineWidth: 1)
             )
             .shadow(color: .black.opacity(0.05), radius: 14, y: 6)
@@ -128,24 +151,15 @@ struct GlassCard<Content: View>: View {
 
 struct SectionTitle: View {
     let text: String
+
+    @ScaledMetric(relativeTo: .footnote) private var fontSize: CGFloat = 13
+
     var body: some View {
         Text(text)
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: fontSize, weight: .semibold))
             .foregroundStyle(Theme.ink2)
             .textCase(.uppercase)
             .kerning(0.6)
-    }
-}
-
-struct SourceChip: View {
-    let text: String
-    var body: some View {
-        Text(text)
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(Theme.accent)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2.5)
-            .background(Theme.accentSoft, in: Capsule())
     }
 }
 
@@ -153,14 +167,19 @@ struct EmptyStateView: View {
     let title: String
     let message: String
 
+    @ScaledMetric(relativeTo: .headline) private var titleSize: CGFloat = 17
+    @ScaledMetric(relativeTo: .footnote) private var messageSize: CGFloat = 13
+
     var body: some View {
         VStack(spacing: 14) {
             VinylDisc(artworkURL: nil, size: 92, dimmed: true)
+                .accessibilityHidden(true)
             Text(title)
-                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .font(.system(size: titleSize, weight: .semibold, design: .rounded))
                 .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
             Text(message)
-                .font(.system(size: 13))
+                .font(.system(size: messageSize))
                 .foregroundStyle(Theme.ink2)
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)

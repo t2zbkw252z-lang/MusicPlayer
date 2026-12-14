@@ -9,22 +9,30 @@ struct SearchView: View {
     @State private var message: String?
     @State private var searched = false
 
+    @ScaledMetric(relativeTo: .subheadline) private var fieldFontSize: CGFloat = 15
+    @ScaledMetric(relativeTo: .footnote) private var messageFontSize: CGFloat = 13
+    @ScaledMetric(relativeTo: .largeTitle) private var heroFontSize: CGFloat = 34
+
     var body: some View {
         VStack(spacing: 0) {
             PageHeader(title: "搜索", subtitle: subtitle)
 
-            // 搜索框
+            // 搜索框：高度恒定 52，清除键触控区 44×44，出现/消失不跳动
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.ink3)
+                    .accessibilityHidden(true)
                 TextField("歌名 / 歌手，想听什么搜什么", text: $query)
-                    .font(.system(size: 15))
+                    .font(.system(size: fieldFontSize))
                     .foregroundStyle(Theme.ink)
                     .submitLabel(.search)
                     .onSubmit(run)
                 if loading {
-                    ProgressView().tint(Theme.accent).scaleEffect(0.85)
+                    ProgressView()
+                        .tint(Theme.accent)
+                        .scaleEffect(0.85)
+                        .frame(width: Theme.minTouch, height: Theme.minTouch)
                 } else if !query.isEmpty {
                     Button {
                         query = ""
@@ -34,20 +42,25 @@ struct SearchView: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(Theme.ink3)
+                            .frame(width: Theme.minTouch, height: Theme.minTouch)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("清除搜索")
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 13)
+            .padding(.leading, 16)
+            .padding(.trailing, 4)
+            .padding(.vertical, 4)
+            .frame(minHeight: 52)
             .background(Theme.panelRaised, in: Capsule())
             .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
             .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.pagePadding)
 
             if let message {
                 Text(message)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: messageFontSize, weight: .medium))
                     .foregroundStyle(Theme.accent)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
@@ -57,7 +70,8 @@ struct SearchView: View {
             if results.isEmpty && !loading {
                 ScrollView {
                     VStack(spacing: 4) {
-                        AuroraShimmerText(text: searched ? "没找到" : "想听什么？", fontSize: 34)
+                        AuroraShimmerText(text: searched ? "没找到" : "想听什么？",
+                                          fontSize: heroFontSize)
                             .padding(.top, 30)
                         EmptyStateView(
                         title: searched ? "没找到" : "淘一张唱片",

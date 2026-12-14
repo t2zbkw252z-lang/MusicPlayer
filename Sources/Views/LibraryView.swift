@@ -6,6 +6,8 @@ struct LibraryView: View {
     @ObservedObject private var library = LocalLibrary.shared
     @State private var importing = false
 
+    @ScaledMetric(relativeTo: .subheadline) private var importFontSize: CGFloat = 15
+
     var body: some View {
         VStack(spacing: 0) {
             PageHeader(
@@ -13,10 +15,10 @@ struct LibraryView: View {
                 subtitle: library.tracks.isEmpty ? "你的唱片架" : "唱片架 · 共 \(library.tracks.count) 首",
                 trailing: AnyView(
                     HStack(spacing: 10) {
-                        HeaderIconButton(systemImage: "arrow.clockwise") {
+                        HeaderIconButton(systemImage: "arrow.clockwise", label: "刷新唱片架") {
                             library.refresh()
                         }
-                        HeaderIconButton(systemImage: "plus") {
+                        HeaderIconButton(systemImage: "plus", label: "导入音乐") {
                             importing = true
                         }
                     }
@@ -34,7 +36,7 @@ struct LibraryView: View {
                             importing = true
                         } label: {
                             Label("导入音乐", systemImage: "square.and.arrow.down")
-                                .font(.system(size: 15, weight: .bold))
+                                .font(.system(size: importFontSize, weight: .bold))
                                 .foregroundStyle(Theme.onAccent)
                                 .padding(.horizontal, 26)
                                 .padding(.vertical, 13)

@@ -3,6 +3,14 @@ import SwiftUI
 struct StatsView: View {
     @ObservedObject private var stats = ListeningStats.shared
 
+    @ScaledMetric(relativeTo: .largeTitle) private var heroNumberSize: CGFloat = 44
+    @ScaledMetric(relativeTo: .headline) private var heroUnitSize: CGFloat = 17
+    @ScaledMetric(relativeTo: .title3) private var cardValueSize: CGFloat = 21
+    @ScaledMetric(relativeTo: .subheadline) private var rowTitleSize: CGFloat = 14.5
+    @ScaledMetric(relativeTo: .footnote) private var rankSize: CGFloat = 14
+    @ScaledMetric(relativeTo: .caption) private var captionSize: CGFloat = 12.5
+    @ScaledMetric(relativeTo: .caption) private var metaSize: CGFloat = 12
+
     var body: some View {
         VStack(spacing: 0) {
             PageHeader(title: "统计", subtitle: "你和唱片相处的时间")
@@ -38,7 +46,7 @@ struct StatsView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.pagePadding)
                 .padding(.bottom, 16)
             }
         }
@@ -48,22 +56,26 @@ struct StatsView: View {
         GlassCard(padding: 20) {
             HStack(spacing: 18) {
                 VinylDisc(artworkURL: nil, size: 84)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     SectionTitle(text: "累计聆听")
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(bigNumber)
-                            .font(.system(size: 44, weight: .bold, design: .rounded))
+                            .font(.system(size: heroNumberSize, weight: .bold, design: .rounded))
                             .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                         Text(bigUnit)
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.system(size: heroUnitSize, weight: .semibold))
                             .foregroundStyle(Theme.ink2)
                     }
                     Text("共 \(stats.entries.count) 首歌被你放过")
-                        .font(.system(size: 12.5))
+                        .font(.system(size: captionSize))
                         .foregroundStyle(Theme.ink2)
                 }
                 Spacer()
             }
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -73,13 +85,17 @@ struct StatsView: View {
                 Image(systemName: icon)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
                 Text(value)
-                    .font(.system(size: 21, weight: .bold, design: .rounded))
+                    .font(.system(size: cardValueSize, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 Text(title)
-                    .font(.system(size: 12))
+                    .font(.system(size: metaSize))
                     .foregroundStyle(Theme.ink2)
             }
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -92,22 +108,24 @@ struct StatsView: View {
                     VStack(spacing: 6) {
                         HStack(spacing: 10) {
                             Text("\(index + 1)")
-                                .font(.system(size: 14, weight: .bold, design: .rounded))
+                                .font(.system(size: rankSize, weight: .bold, design: .rounded))
                                 .foregroundStyle(index == 0 ? Theme.accent : Theme.ink3)
                                 .frame(width: 22)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(entry.title)
-                                    .font(.system(size: 14.5, weight: .semibold))
+                                    .font(.system(size: rowTitleSize, weight: .semibold))
                                     .foregroundStyle(Theme.ink)
                                     .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
                                 Text(entry.artist.isEmpty ? entry.source : entry.artist)
-                                    .font(.system(size: 12))
+                                    .font(.system(size: metaSize))
                                     .foregroundStyle(Theme.ink2)
                                     .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
                             }
                             Spacer()
                             Text("\(entry.plays) 次")
-                                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                                .font(.system(size: metaSize, weight: .medium, design: .monospaced))
                                 .foregroundStyle(Theme.ink2)
                         }
                         GeometryReader { geo in
@@ -133,16 +151,17 @@ struct StatsView: View {
                 ForEach(Array(stats.topArtists.enumerated()), id: \.offset) { index, item in
                     HStack(spacing: 10) {
                         Text("\(index + 1)")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .font(.system(size: rankSize, weight: .bold, design: .rounded))
                             .foregroundStyle(index == 0 ? Theme.accent : Theme.ink3)
                             .frame(width: 22)
                         Text(item.artist)
-                            .font(.system(size: 14.5, weight: .semibold))
+                            .font(.system(size: rowTitleSize, weight: .semibold))
                             .foregroundStyle(Theme.ink)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         Spacer()
                         Text(durationText(item.seconds))
-                            .font(.system(size: 12, weight: .medium, design: .monospaced))
+                            .font(.system(size: metaSize, weight: .medium, design: .monospaced))
                             .foregroundStyle(Theme.ink2)
                     }
                 }

@@ -37,6 +37,8 @@ struct RootView: View {
     @State private var drawerOpen = false
     @State private var toast: String? = nil
 
+    @ScaledMetric(relativeTo: .footnote) private var toastFontSize: CGFloat = 13
+
     var body: some View {
         ZStack {
             CanvasBackground()
@@ -62,7 +64,7 @@ struct RootView: View {
         .overlay(alignment: .top) {
             if let toast {
                 Text(toast)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: toastFontSize, weight: .semibold))
                     .foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
@@ -179,6 +181,9 @@ struct MiniPlayer: View {
     @EnvironmentObject private var player: PlayerEngine
     var onTap: () -> Void
 
+    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = 14
+    @ScaledMetric(relativeTo: .caption) private var subtitleSize: CGFloat = 12
+
     var body: some View {
         HStack(spacing: 12) {
             SpinningVinyl(
@@ -186,16 +191,19 @@ struct MiniPlayer: View {
                 size: 44,
                 spinning: player.isPlaying
             )
+            .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(player.current?.title ?? "")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: titleSize, weight: .bold))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 Text(player.current?.subtitle ?? "")
-                    .font(.system(size: 12))
+                    .font(.system(size: subtitleSize))
                     .foregroundStyle(Theme.ink2)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
 
             Spacer(minLength: 4)
@@ -219,9 +227,11 @@ struct MiniPlayer: View {
                 Image(systemName: "forward.fill")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.ink)
-                    .frame(width: 34, height: 42)
+                    .frame(width: Theme.minTouch, height: Theme.minTouch)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("下一首")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
