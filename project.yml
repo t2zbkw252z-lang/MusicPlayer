@@ -20,6 +20,7 @@ targets:
     sources:
       - path: Sources
       - path: Support/Assets.xcassets
+        buildPhase: resources
     info:
       path: Support/Info.plist
       properties:
