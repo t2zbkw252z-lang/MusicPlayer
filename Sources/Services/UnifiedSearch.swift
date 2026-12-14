@@ -11,10 +11,10 @@ async let kugou = try? KugouAPI.shared.search(keyword)
 async let audius = try? AudiusClient.shared.search(keyword)
 
 let groups: [[Track]] = [
-await qq?? [],
-await netease?? [],
-await kugou?? [],
-await audius?? [],
+(await qq) ?? [],
+(await netease) ?? [],
+(await kugou) ?? [],
+(await audius) ?? [],
 ]
 return merge(groups)
 }
@@ -34,7 +34,7 @@ buckets[key, default: []].append((track, i))
 }
 // 按各组最佳名次排序，相关性高的在前
 let sortedKeys = order.sorted {
-(buckets[$0]?.map(\.rank).min()?? 999) < (buckets[$1]?.map(\.rank).min()?? 999)
+(buckets[$0]?.map(\.rank).min() ?? 999) < (buckets[$1]?.map(\.rank).min() ?? 999)
 }
 return sortedKeys.compactMap { key in
 guard let items = buckets[key],!items.isEmpty else { return nil}
