@@ -173,10 +173,12 @@ private struct FluidAuroraUniforms {
     var misc: SIMD4<Float> = SIMD4(0, 1, 0, 0)
 }
 
-private final class FluidAuroraRenderer: NSObject, MTKViewDelegate {
+// 不能 private：FluidAuroraBackground.Coordinator 的 internal 属性引用本类型，
+// private 会报 "property must be declared fileprivate because its type uses a private type"
+final class FluidAuroraRenderer: NSObject, MTKViewDelegate {
     let queue: MTLCommandQueue
     var pipeline: MTLRenderPipelineState?
-    var uniforms = FluidAuroraUniforms()
+    private var uniforms = FluidAuroraUniforms()
     let start = CACurrentMediaTime()
     var last = CACurrentMediaTime()
 
