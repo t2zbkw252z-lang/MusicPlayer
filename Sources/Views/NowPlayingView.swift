@@ -19,6 +19,14 @@ struct NowPlayingView: View {
     private var chipBackground: Color { Silk.chip }
     private var chipStroke: Color { Silk.chipStroke }
 
+    private var subtitleText: String {
+        guard let current = player.current else { return "" }
+        if let notice = player.sourceNotice {
+            return "\(current.subtitle) · \(notice)"
+        }
+        return current.subtitle
+    }
+
     @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 30
     @ScaledMetric(relativeTo: .body) private var subtitleSize: CGFloat = 16
     @ScaledMetric(relativeTo: .body) private var lyricLineSize: CGFloat = 16.5
@@ -214,7 +222,7 @@ struct NowPlayingView: View {
                 .disabled(player.current == nil)
             }
 
-            Text(player.current?.subtitle ?? "")
+            Text(subtitleText)
                 .font(.system(size: subtitleSize))
                 .foregroundStyle(secondaryText)
                 .lineLimit(1)

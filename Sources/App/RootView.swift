@@ -235,7 +235,7 @@ struct MiniPlayer: View {
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
-                Text(player.current?.subtitle ?? "")
+                Text(subtitleText)
                     .font(.system(size: subtitleSize))
                     .foregroundStyle(Theme.ink2)
                     .lineLimit(1)
@@ -310,6 +310,14 @@ struct MiniPlayer: View {
                 withAnimation(.easeInOut(duration: 0.6)) { tint = color }
             }
         }
+    }
+
+    private var subtitleText: String {
+        guard let current = player.current else { return "" }
+        if let notice = player.sourceNotice {
+            return "\(current.subtitle) · \(notice)"
+        }
+        return current.subtitle
     }
 
     private var progress: CGFloat {

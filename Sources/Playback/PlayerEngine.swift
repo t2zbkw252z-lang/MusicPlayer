@@ -32,6 +32,8 @@ final class PlayerEngine: ObservableObject {
     @Published var shuffle = false
     @Published var repeatMode: RepeatMode = .all
     @Published var errorMessage: String?
+    /// 跨平台换源成功后的轻提示（小字展示，不弹窗打断）
+    @Published private(set) var sourceNotice: String?
 
     private let player = AVPlayer()
     private var injectors: [ObjectIdentifier: HeaderInjector] = [:]
@@ -40,7 +42,18 @@ final class PlayerEngine: ObservableObject {
     private var index = 0
     private var loadTask: Task<Void, Never>?
     private var statusObserver: NSKeyValueObservation?
-    private var fallbackTried = 0
+    /// 队列连播时连续自动跳过的首数，防止整队播不了时无限循环
+    private var autoSkipAttempts = 0
+    /// 地址已拿到但 AVPlayer 实际播放失败时，换候选重试的次数
+    private var playbackRetryCount = 0
+    /// 当前曲目已实际尝试播放的候选 id，重试时排除
+    private var triedCandidateIDs: Set<String> = []
+
+    private enum LoadReason {
+        case explicit
+        case autoSkip
+        case playbackRetry
+    }
 
     init() {
         configureAudioSession()
@@ -186,26 +199,46 @@ final class PlayerEngine: ObservableObject {
 
     // MARK: - 载入
 
-    private func load(_ track: Track, isFallback: Bool = false) {
+    private func load(_ track: Track, reason: LoadReason = .explicit) {
         loadTask?.cancel()
-        if !isFallback { fallbackTried = 0 }
+        statusObserver?.invalidate()
+        statusObserver = nil
+        switch reason {
+        case .explicit:
+            autoSkipAttempts = 0
+            playbackRetryCount = 0
+            triedCandidateIDs = []
+        case .autoSkip:
+            playbackRetryCount = 0
+            triedCandidateIDs = []
+        case .playbackRetry:
+            break
+        }
         current = track
         isLoading = true
         errorMessage = nil
+        sourceNotice = nil
         currentTime = 0
         duration = track.duration ?? 0
         syncLiveActivity(force: true)
 
         let quality = AppConfig.qqQuality
+        let excludedCandidateIDs = triedCandidateIDs
 
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let source = try await StreamResolver.resolve(track, quality: quality)
+                let resolved = try await StreamResolver.resolve(
+                    track,
+                    quality: quality,
+                    excluding: excludedCandidateIDs
+                )
                 if Task.isCancelled { return }
+                self.triedCandidateIDs.insert(resolved.candidate.id)
+                self.sourceNotice = resolved.switchedSource ? "已换源播放" : nil
 
                 let item: AVPlayerItem
-                switch source {
+                switch resolved.source {
                 case .local(let url):
                     item = AVPlayerItem(url: url)
                 case .remote(let url, let headers):
@@ -229,38 +262,60 @@ final class PlayerEngine: ObservableObject {
                 self.pushNowPlaying()
                 self.syncLiveActivity(force: true)
             } catch {
-                self.isLoading = false
-                self.errorMessage = error.localizedDescription
-                LiveActivityManager.shared.end()
+                if Task.isCancelled || error is CancellationError { return }
+                self.handleLoadFailure(track)
             }
         }
     }
 
-    /// AVPlayer 实际播放失败时，自动换下一个音源（用户无感）
+    /// AVPlayer 实际播放失败时，排除刚失败的候选，重新降质/换源（用户无感）。
+    /// 展示信息始终保留用户点选的原曲，不换歌名/歌手/封面。
     private func observeItemFailure(_ item: AVPlayerItem, track: Track) {
         statusObserver?.invalidate()
         statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             guard item.status == .failed else { return }
             Task { @MainActor in
                 guard let self, self.current?.id == track.id else { return }
-                let alts = track.alternates ?? []
-                if self.fallbackTried < alts.count {
-                    var next = alts[self.fallbackTried]
-                    self.fallbackTried += 1
-                    next.alternates = Array(alts.dropFirst(self.fallbackTried))
-                    // 保留展示信息
-                    next.title = track.title
-                    next.artist = track.artist
-                    if next.artworkURL == nil { next.artworkURL = track.artworkURL }
-                    self.load(next, isFallback: true)
-                } else {
+                if self.playbackRetryCount < 3 {
+                    self.playbackRetryCount += 1
                     self.isPlaying = false
-                    self.isLoading = false
-                    self.errorMessage = "这首歌所有音源都播不了，换一首试试"
-                    LiveActivityManager.shared.end()
+                    self.load(track, reason: .playbackRetry)
+                } else {
+                    self.handleLoadFailure(track)
                 }
             }
         }
+    }
+
+    /// 降质与跨平台换源都失败后：队列里还有歌就自动跳下一首，
+    /// 不卡住弹窗；整队都播不了或只有一首时才提示。
+    private func handleLoadFailure(_ track: Track) {
+        guard current?.id == track.id else { return }
+        isPlaying = false
+
+        if queue.count > 1, autoSkipAttempts < queue.count - 1 {
+            if index + 1 < queue.count {
+                index += 1
+            } else if repeatMode == .all {
+                index = 0
+            } else {
+                showUnavailableMessage()
+                return
+            }
+            autoSkipAttempts += 1
+            load(queue[index], reason: .autoSkip)
+            return
+        }
+
+        showUnavailableMessage()
+    }
+
+    private func showUnavailableMessage() {
+        isPlaying = false
+        isLoading = false
+        sourceNotice = nil
+        errorMessage = "这首歌各平台都需会员/无版权，换一首试试"
+        LiveActivityManager.shared.end()
     }
 
     private func handleEnded() {

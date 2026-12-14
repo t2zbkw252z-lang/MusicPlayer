@@ -55,7 +55,7 @@ struct HomeView: View {
                 header
                 libraryEntry
                 playlistSection
-                chartSection(title: "热歌榜", subtitle: "网易云", state: hot, flamePlayAll: true) { await loadHot() }
+                chartSection(title: "热歌榜", subtitle: "网易云", state: hot) { await loadHot() }
                 newSongsSection
                 chartSection(title: "QQ 热歌榜", subtitle: "QQ 音乐", state: qqHot) { await loadQQHot() }
                 chartSection(title: "酷狗 TOP500", subtitle: "酷狗", state: kugouTop) { await loadKugouTop() }
@@ -279,14 +279,13 @@ struct HomeView: View {
         title: String,
         subtitle: String,
         state: SectionState<[Track]>,
-        flamePlayAll: Bool = false,
         retry: @escaping () async -> Void
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .bottom, spacing: 8) {
                 sectionHeader(title: title, subtitle: subtitle)
                 Spacer()
-                if !flamePlayAll, case .loaded(let list) = state, !list.isEmpty {
+                if case .loaded(let list) = state, !list.isEmpty {
                     Button {
                         if let first = list.first { player.play(first, in: list) }
                     } label: {
@@ -300,23 +299,6 @@ struct HomeView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("播放全部\(title)")
                 }
-            }
-            if flamePlayAll, case .loaded(let list) = state, !list.isEmpty {
-                // 熔岩火焰按钮单独一行靠右，不再挤在标题行里：
-                // 放大到 196×58，上方留出舒展空间，火焰向上溢出绘制
-                // （不拦截触摸），布局只占按钮本身，列表不塌。
-                HStack {
-                    Spacer()
-                    EmberPillButton(
-                        title: "播放全部",
-                        size: CGSize(width: 196, height: 58)
-                    ) {
-                        if let first = list.first { player.play(first, in: list) }
-                    }
-                    .accessibilityLabel("播放全部\(title)")
-                }
-                .padding(.top, 16)
-                .zIndex(1)
             }
             switch state {
             case .loading:
@@ -341,8 +323,6 @@ struct HomeView: View {
                 }
             }
         }
-        // 火焰向上溢出时盖在上方歌单区之上（溢出区不拦截触摸）
-        .zIndex(flamePlayAll ? 1 : 0)
     }
 
     // MARK: - 通用小件

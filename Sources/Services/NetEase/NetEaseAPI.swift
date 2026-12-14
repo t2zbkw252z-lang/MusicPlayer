@@ -162,9 +162,12 @@ final class NetEaseAPI {
         )
     }
 
-    /// 播放地址：登录后优先无损，失败降级
-    func playURL(id: Int) async throws -> URL {
-        let levels = AppConfig.neteaseLoggedIn ? ["lossless", "exhigh", "standard"] : ["exhigh", "standard"]
+    /// 播放地址：登录后优先无损，未登录从极高开始，
+    /// 逐档降级 exhigh → higher → standard；试听片段不算可播。
+    func playURL(id: Int, expectedDuration: TimeInterval? = nil) async throws -> URL {
+        let levels = AppConfig.neteaseLoggedIn
+            ? ["lossless", "exhigh", "higher", "standard"]
+            : ["exhigh", "higher", "standard"]
         var lastError: Error?
         for level in levels {
             do {
@@ -174,15 +177,36 @@ final class NetEaseAPI {
                 if let data = root["data"] as? [[String: Any]],
                    let first = data.first,
                    let urlStr = first["url"] as? String, !urlStr.isEmpty,
-                   let url = URL(string: urlStr) {
+                   let url = URL(string: urlStr),
+                   Self.isFullTrack(first, expectedDuration: expectedDuration) {
                     return url
                 }
-                lastError = AppError("网易云该音质无播放地址（可能需会员）")
+                lastError = AppError("网易云该音质无完整播放地址")
             } catch {
+                if Task.isCancelled { throw CancellationError() }
                 lastError = error
             }
         }
         throw lastError ?? AppError("网易云播放地址获取失败")
+    }
+
+    /// VIP 歌有时会返回试听地址：freeTrialInfo 非空，或返回时长明显短于原曲，
+    /// 都视为拿不到完整地址，交给上层降质/换源，而不是播一小段就停。
+    private static func isFullTrack(
+        _ item: [String: Any],
+        expectedDuration: TimeInterval?
+    ) -> Bool {
+        if let trial = item["freeTrialInfo"] as? [String: Any], !trial.isEmpty {
+            return false
+        }
+        if let expectedDuration, expectedDuration > 60,
+           let timeMs = (item["time"] as? NSNumber)?.doubleValue, timeMs > 0 {
+            let returnedDuration = timeMs / 1000
+            if returnedDuration < expectedDuration * 0.8 {
+                return false
+            }
+        }
+        return true
     }
 
     // MARK: - 首页（免登录：weapi 带 os=pc cookie 即可，已实测）
