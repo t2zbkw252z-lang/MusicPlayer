@@ -218,20 +218,7 @@ struct SilkBackground: View {
                 endPoint: .bottomTrailing
             )
             if !reduceTransparency {
-                // 流体动态层：活的丝绸。颜色随歌、明暗随系统，
-                // 不抢触摸；页面不可见/App 非活跃暂停，
-                // Reduce Motion 静止一帧（见 FluidAuroraBackground）
-                FluidAuroraBackground(
-                    palette: auroraPalette,
-                    dark: dark,
-                    seed: seed,
-                    active: scenePhase == .active,
-                    reduceMotion: reduceMotion
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+                fluidLayer
             }
             if !reduceTransparency {
                 RadialGradient(
@@ -287,6 +274,23 @@ struct SilkBackground: View {
         .animation(.easeInOut(duration: 0.7), value: tint)
         .animation(.easeInOut(duration: 0.7), value: seed)
         .animation(.easeInOut(duration: 0.45), value: dark)
+    }
+
+    /// 流体动态层：活的丝绸。颜色随歌、明暗随系统，不抢触摸；
+    /// 页面不可见/App 非活跃暂停，Reduce Motion 静止一帧。
+    /// 独立成子视图，避免 body 类型检查过载。
+    private var fluidLayer: some View {
+        FluidAuroraBackground(
+            palette: auroraPalette,
+            dark: dark,
+            seed: seed,
+            active: scenePhase == .active,
+            reduceMotion: reduceMotion
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

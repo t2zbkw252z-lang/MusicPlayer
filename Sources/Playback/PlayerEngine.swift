@@ -102,8 +102,9 @@ final class PlayerEngine: ObservableObject {
             // （旧逻辑把所点曲目与队首 swapAt，队列顺序被打乱。）
             var q = list
             let i = q.firstIndex(of: track) ?? 0
-            if shuffle, q.count > 1 {
+            if shuffle, i + 1 < q.count {
                 // 随机只打乱所点曲目之后的部分，当前曲与已播顺序不动
+                // （i 为最后一首时尾部为空，PartialRange 切片会陷阱，必须守卫）
                 let tail = Array(q[(i + 1)...]).shuffled()
                 q = Array(q[...i]) + tail
             }
@@ -318,12 +319,14 @@ final class PlayerEngine: ObservableObject {
     /// KVO 盯 duration 变化 + 主动异步加载 asset duration，双通道校正。
     private func observeItemDuration(_ item: AVPlayerItem, track: Track) {
         durationObserver?.invalidate()
-        durationObserver = item.observe(\.duration, options: [.initial, .new]) { [weak self] item, _ in
-            let d = item.duration.seconds
+        durationObserver = item.observe(
+            \.duration, options: [.initial, .new]
+        ) { [weak self] (observed: AVPlayerItem, _: NSKeyValueObservedChange<CMTime>) in
+            let d: Double = observed.duration.seconds
             guard d.isFinite, d > 0 else { return }
             Task { @MainActor in
                 guard let self, self.current?.id == track.id,
-                      ObjectIdentifier(item) == self.activeItemID else { return }
+                      ObjectIdentifier(observed) == self.activeItemID else { return }
                 if abs(self.duration - d) > 0.5 {
                     self.duration = d
                     self.pushNowPlaying()
@@ -333,8 +336,8 @@ final class PlayerEngine: ObservableObject {
         }
         let asset = item.asset
         Task { [weak self] in
-            guard let loaded = try? await asset.load(.duration) else { return }
-            let d = loaded.seconds
+            guard let loaded: CMTime = try? await asset.load(.duration) else { return }
+            let d: Double = loaded.seconds
             guard d.isFinite, d > 0 else { return }
             await MainActor.run {
                 guard let self, self.current?.id == track.id,

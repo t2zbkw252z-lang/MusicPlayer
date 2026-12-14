@@ -156,11 +156,8 @@ struct HomeView: View {
             Text("\(dateText) · \(greeting)")
                 .font(.system(size: dateSize, weight: .medium))
                 .foregroundStyle(Theme.ink2)
-            Text("今日推荐")
-                .font(.system(size: heroSize, weight: .bold, design: .rounded))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
+            AuroraShimmerText(text: "今日推荐", fontSize: heroSize,
+                              weight: .bold, alignment: .leading)
             Text("不用登录，打开就有歌")
                 .font(.system(size: dateSize))
                 .foregroundStyle(Theme.ink2)

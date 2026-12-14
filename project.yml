@@ -8,8 +8,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "2.4.5"
-    CURRENT_PROJECT_VERSION: "11"
+    MARKETING_VERSION: "2.4.6"
+    CURRENT_PROJECT_VERSION: "12"
     SWIFT_VERSION: "5.9"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 
@@ -25,7 +25,7 @@ targets:
       path: Support/Info.plist
       properties:
         CFBundleDisplayName: 黑胶
-        CFBundleShortVersionString: "2.4.5"
+        CFBundleShortVersionString: "2.4.6"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSSupportsLiveActivities: true
         UIBackgroundModes:
@@ -62,7 +62,7 @@ targets:
       path: WidgetExtension/Info.plist
       properties:
         CFBundleDisplayName: 黑胶
-        CFBundleShortVersionString: "2.4.5"
+        CFBundleShortVersionString: "2.4.6"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

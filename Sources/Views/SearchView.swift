@@ -15,7 +15,6 @@ struct SearchView: View {
     @State private var handledSubmitCount = 0
     @State private var keyboardVisible = false
 
-    @ScaledMetric(relativeTo: .subheadline) private var fieldFontSize: CGFloat = 15
     @ScaledMetric(relativeTo: .footnote) private var messageFontSize: CGFloat = 13
     @ScaledMetric(relativeTo: .largeTitle) private var heroFontSize: CGFloat = 34
 
@@ -23,48 +22,11 @@ struct SearchView: View {
         VStack(spacing: 0) {
             PageHeader(title: "搜索", subtitle: subtitle)
 
-            // 搜索框：高度恒定 52，清除键触控区 44×44，出现/消失不跳动
-            HStack(spacing: 10) {
-                // 加载圈占放大镜的位置，搜索框宽度/高度都不跳
-                if loading {
-                    ProgressView()
-                        .tint(Theme.accent)
-                        .scaleEffect(0.85)
-                        .frame(width: 20, height: 20)
-                } else {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.ink3)
-                        .frame(width: 20, height: 20)
-                        .accessibilityHidden(true)
-                }
-                TextField("歌名 / 歌手，想听什么搜什么", text: $query)
-                    .font(.system(size: fieldFontSize))
-                    .foregroundStyle(Theme.ink)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .onSubmit { submitCount += 1 }
-                if !query.isEmpty {
-                    Button {
-                        query = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(Theme.ink3)
-                            .frame(width: Theme.minTouch, height: Theme.minTouch)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("清除搜索")
-                }
+            // 液态融合搜索栏：紧凑胶囊点按液态展开，取消凝成圆钮收回；
+            // 实时搜索逻辑不变（query 变化驱动下方 .task）
+            GooeySearchBar(query: $query, loading: loading) {
+                submitCount += 1
             }
-            .padding(.leading, 16)
-            .padding(.trailing, 4)
-            .padding(.vertical, 4)
-            .frame(minHeight: 52)
-            .background(Theme.panelRaised, in: Capsule())
-            .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
-            .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
             .padding(.horizontal, Theme.pagePadding)
 
             if let message {
