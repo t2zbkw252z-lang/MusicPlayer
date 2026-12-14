@@ -40,7 +40,6 @@ struct TrackRow: View {
                         .font(.system(size: 12.5))
                         .foregroundStyle(Theme.ink2)
                         .lineLimit(1)
-                    SourceChip(text: track.sourceLabel)
                 }
             }
 

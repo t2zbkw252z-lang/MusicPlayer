@@ -7,11 +7,16 @@ struct SettingsView: View {
     @AppStorage("qq.cookie") private var qqCookie = ""
     @AppStorage("qq.quality") private var qqQuality = QQQuality.mp3_320.rawValue
     @AppStorage("jamendo.clientID") private var jamendoID = ""
+    @AppStorage("netease.cookie") private var neteaseCookie = ""
+    @AppStorage("netease.nickname") private var neteaseNickname = ""
+    @AppStorage("kugou.cookie") private var kugouCookie = ""
+    @AppStorage("kugou.nickname") private var kugouNickname = ""
     @AppStorage("appearance") private var appearance = "system"
 
     @State private var cacheText = ""
     @State private var showCookieGuide = false
     @State private var confirmResetStats = false
+    @State private var loginProvider: LoginProvider?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,7 +25,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     appearanceCard
-                    qqCard
+                    accountsCard
                     jamendoCard
                     storageCard
                     aboutCard
@@ -30,6 +35,20 @@ struct SettingsView: View {
             }
         }
         .onAppear { refreshCache() }
+        .sheet(item: $loginProvider) { provider in
+            QRLoginView(provider: provider) { cookie, nickname in
+                switch provider {
+                case .qq:
+                    qqCookie = cookie
+                case .netease:
+                    neteaseCookie = cookie
+                    neteaseNickname = nickname
+                case .kugou:
+                    kugouCookie = cookie
+                    kugouNickname = nickname
+                }
+            }
+        }
         .sheet(isPresented: $showCookieGuide) {
             CookieGuideView { showCookieGuide = false }
         }
@@ -72,30 +91,41 @@ struct SettingsView: View {
         }
     }
 
-    private var qqCard: some View {
+    private var accountsCard: some View {
         GlassCard {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    SectionTitle(text: "QQ 音乐会员")
-                    Spacer()
-                    Text(AppConfig.qqLoggedIn ? "uin \(AppConfig.qqUIN)" : "未登录")
-                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(AppConfig.qqLoggedIn ? Theme.accent : Theme.ink3)
-                }
+            VStack(alignment: .leading, spacing: 14) {
+                SectionTitle(text: "账号")
+                Text("登录你的会员账号，搜歌时自动用音质最好的那个播，不用你选。")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.ink2)
 
-                TextField("粘贴整段 Cookie", text: $qqCookie, axis: .vertical)
-                    .lineLimit(3...8)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Theme.ink)
-                    .padding(12)
-                    .background(Theme.panelRaised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(Theme.hairline, lineWidth: 1)
-                    )
+                accountRow(
+                    provider: .qq,
+                    loggedIn: AppConfig.qqLoggedIn,
+                    detail: AppConfig.qqLoggedIn ? "uin \(AppConfig.qqUIN)" : "未登录",
+                    logout: { qqCookie = "" }
+                )
+                Divider().overlay(Theme.hairline)
+                accountRow(
+                    provider: .netease,
+                    loggedIn: AppConfig.neteaseLoggedIn,
+                    detail: AppConfig.neteaseLoggedIn
+                        ? (neteaseNickname.isEmpty ? "已登录" : neteaseNickname)
+                        : "未登录",
+                    logout: { neteaseCookie = ""; neteaseNickname = "" }
+                )
+                Divider().overlay(Theme.hairline)
+                accountRow(
+                    provider: .kugou,
+                    loggedIn: AppConfig.kugouLoggedIn,
+                    detail: AppConfig.kugouLoggedIn
+                        ? (kugouNickname.isEmpty ? "已登录" : kugouNickname)
+                        : "未登录",
+                    logout: { kugouCookie = ""; kugouNickname = "" }
+                )
 
+                Divider().overlay(Theme.hairline)
+                SectionTitle(text: "QQ 音质")
                 HStack(spacing: 4) {
                     ForEach(QQQuality.allCases) { quality in
                         Button {
@@ -114,20 +144,85 @@ struct SettingsView: View {
                 .padding(4)
                 .background(Theme.canvas, in: Capsule())
 
-                Button {
-                    showCookieGuide = true
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("扫码登不上时，可以手动粘贴 Cookie 兜底。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.ink2)
+                        cookieField(title: "QQ Cookie", text: $qqCookie)
+                        cookieField(title: "网易云 Cookie（MUSIC_U）", text: $neteaseCookie)
+                        cookieField(title: "酷狗 Cookie", text: $kugouCookie)
+                        Button {
+                            showCookieGuide = true
+                        } label: {
+                            Label("怎么抓 QQ Cookie", systemImage: "questionmark.circle")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Theme.accent)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 8)
                 } label: {
-                    Label("怎么抓 Cookie", systemImage: "questionmark.circle")
+                    Text("手动 Cookie（兜底）")
                         .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.ink2)
                 }
-                .buttonStyle(.plain)
+                .tint(Theme.accent)
+            }
+        }
+    }
 
-                Text("Cookie 只存在本机。FLAC / Hi-Res 拿到的是 QMC2 加密文件，App 会下载后本地解密再播；320k 以下直接走流。")
+    private func accountRow(provider: LoginProvider, loggedIn: Bool, detail: String,
+                            logout: @escaping () -> Void) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: loggedIn ? "checkmark.seal.fill" : "person.crop.circle")
+                .font(.system(size: 22))
+                .foregroundStyle(loggedIn ? Theme.accent : Theme.ink3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(provider.title)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                Text(detail)
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.ink2)
-                    .lineSpacing(2)
+                    .lineLimit(1)
             }
+            Spacer()
+            if loggedIn {
+                Button("退出") { logout() }
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.ink2)
+                    .buttonStyle(.plain)
+            }
+            Button(loggedIn ? "重新扫码" : "扫码登录") {
+                loginProvider = provider
+            }
+            .font(.system(size: 13.5, weight: .bold))
+            .foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(Theme.accent, in: Capsule())
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func cookieField(title: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.ink2)
+            TextField("粘贴整段 Cookie", text: text, axis: .vertical)
+                .lineLimit(2...6)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(Theme.ink)
+                .padding(12)
+                .background(Theme.panelRaised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(Theme.hairline, lineWidth: 1)
+                )
         }
     }
 
@@ -207,7 +302,7 @@ struct SettingsView: View {
                         Text("黑胶")
                             .font(.system(size: 17, weight: .bold, design: .rounded))
                             .foregroundStyle(Theme.ink)
-                        Text("本地 · 免费源 · QQ 音乐，一个唱机全搞定")
+                        Text("全部曲库一起搜，自动挑最好的音质")
                             .font(.system(size: 12.5))
                             .foregroundStyle(Theme.ink2)
                     }
@@ -219,7 +314,7 @@ struct SettingsView: View {
                         .font(.system(size: 14.5, weight: .medium))
                         .foregroundStyle(Theme.ink)
                     Spacer()
-                    Text("2.0.0")
+                    Text("2.2.0")
                         .font(.system(size: 13, design: .monospaced))
                         .foregroundStyle(Theme.ink2)
                 }

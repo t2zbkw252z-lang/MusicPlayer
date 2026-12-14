@@ -39,6 +39,8 @@ final class PlayerEngine: ObservableObject {
     private var endObserver: NSObjectProtocol?
     private var index = 0
     private var loadTask: Task<Void, Never>?
+    private var statusObserver: NSKeyValueObservation?
+    private var fallbackTried = 0
 
     init() {
         configureAudioSession()
@@ -179,8 +181,9 @@ final class PlayerEngine: ObservableObject {
 
     // MARK: - 载入
 
-    private func load(_ track: Track) {
+    private func load(_ track: Track, isFallback: Bool = false) {
         loadTask?.cancel()
+        if !isFallback { fallbackTried = 0 }
         current = track
         isLoading = true
         errorMessage = nil
@@ -212,6 +215,7 @@ final class PlayerEngine: ObservableObject {
                 }
 
                 self.player.replaceCurrentItem(with: item)
+                self.observeItemFailure(item, track: track)
                 self.player.play()
                 self.isPlaying = true
                 ListeningStats.shared.recordPlay(track)
@@ -220,6 +224,32 @@ final class PlayerEngine: ObservableObject {
             } catch {
                 self.isLoading = false
                 self.errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    /// AVPlayer 实际播放失败时，自动换下一个音源（用户无感）
+    private func observeItemFailure(_ item: AVPlayerItem, track: Track) {
+        statusObserver?.invalidate()
+        statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            Task { @MainActor in
+                guard let self, self.current?.id == track.id else { return }
+                let alts = track.alternates ?? []
+                if self.fallbackTried < alts.count {
+                    var next = alts[self.fallbackTried]
+                    self.fallbackTried += 1
+                    next.alternates = Array(alts.dropFirst(self.fallbackTried))
+                    // 保留展示信息
+                    next.title = track.title
+                    next.artist = track.artist
+                    if next.artworkURL == nil { next.artworkURL = track.artworkURL }
+                    self.load(next, isFallback: true)
+                } else {
+                    self.isPlaying = false
+                    self.isLoading = false
+                    self.errorMessage = "这首歌所有音源都播不了，换一首试试"
+                }
             }
         }
     }

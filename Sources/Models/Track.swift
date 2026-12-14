@@ -2,7 +2,7 @@ import Foundation
 
 struct Track: Identifiable, Hashable, Codable {
     enum Source: String, Codable {
-        case local, audius, jamendo, archive, qq
+        case local, audius, jamendo, archive, qq, netease, kugou
     }
 
     var id: String
@@ -19,6 +19,11 @@ struct Track: Identifiable, Hashable, Codable {
     var qqMediaMid: String?
     var qqSongType: Int?
     var qqInterval: Int?
+    var neteaseID: Int?
+    var kugouHash: String?
+    var kugouAlbumID: String?
+    /// 同一首歌的其他音源，播放失败时自动依次尝试（不让用户选）
+    var alternates: [Track]?
 
     init(
         id: String,
@@ -34,7 +39,11 @@ struct Track: Identifiable, Hashable, Codable {
         qqSongMid: String? = nil,
         qqMediaMid: String? = nil,
         qqSongType: Int? = nil,
-        qqInterval: Int? = nil
+        qqInterval: Int? = nil,
+        neteaseID: Int? = nil,
+        kugouHash: String? = nil,
+        kugouAlbumID: String? = nil,
+        alternates: [Track]? = nil
     ) {
         self.id = id
         self.source = source
@@ -50,6 +59,10 @@ struct Track: Identifiable, Hashable, Codable {
         self.qqMediaMid = qqMediaMid
         self.qqSongType = qqSongType
         self.qqInterval = qqInterval
+        self.neteaseID = neteaseID
+        self.kugouHash = kugouHash
+        self.kugouAlbumID = kugouAlbumID
+        self.alternates = alternates
     }
 
     var subtitle: String {
@@ -63,6 +76,8 @@ struct Track: Identifiable, Hashable, Codable {
         case .jamendo: return "Jamendo"
         case .archive: return "Archive"
         case .qq: return "QQ 音乐"
+        case .netease: return "网易云"
+        case .kugou: return "酷狗"
         }
     }
 

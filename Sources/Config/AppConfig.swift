@@ -49,6 +49,31 @@ enum AppConfig {
         return !c.isEmpty && (c.contains("qm_keyst") || c.contains("qqmusic_key"))
     }
 
+    // MARK: 网易云 / 酷狗
+
+    static var neteaseCookie: String {
+        get { d.string(forKey: "netease.cookie") ?? "" }
+        set { d.set(newValue, forKey: "netease.cookie") }
+    }
+    static var neteaseNickname: String {
+        get { d.string(forKey: "netease.nickname") ?? "" }
+        set { d.set(newValue, forKey: "netease.nickname") }
+    }
+    static var neteaseLoggedIn: Bool { neteaseCookie.contains("MUSIC_U") }
+
+    static var kugouCookie: String {
+        get { d.string(forKey: "kugou.cookie") ?? "" }
+        set { d.set(newValue, forKey: "kugou.cookie") }
+    }
+    static var kugouNickname: String {
+        get { d.string(forKey: "kugou.nickname") ?? "" }
+        set { d.set(newValue, forKey: "kugou.nickname") }
+    }
+    static var kugouLoggedIn: Bool {
+        let c = kugouCookie
+        return c.contains("KuGoo") || c.contains("kugou") || c.contains("userid") || c.contains("token")
+    }
+
     static func cookieValue(_ name: String, in cookie: String) -> String? {
         for part in cookie.split(separator: ";") {
             let kv = part.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)

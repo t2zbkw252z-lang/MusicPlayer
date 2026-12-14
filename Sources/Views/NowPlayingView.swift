@@ -46,9 +46,6 @@ struct NowPlayingView: View {
                             .font(.system(size: 14))
                             .foregroundStyle(Theme.ink2)
                             .lineLimit(1)
-                        if let source = player.current?.sourceLabel {
-                            SourceChip(text: source)
-                        }
                     }
                 }
                 .padding(.horizontal, 30)

@@ -1,15 +1,14 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case library, search, qq, queue, stats, settings
+    case library, search, queue, stats, settings
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .library: return "本地"
-        case .search: return "在线"
-        case .qq: return "QQ"
+        case .search: return "搜索"
         case .queue: return "队列"
         case .stats: return "统计"
         case .settings: return "设置"
@@ -19,8 +18,7 @@ enum AppTab: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .library: return "opticaldisc.fill"
-        case .search: return "waveform"
-        case .qq: return "music.note.list"
+        case .search: return "magnifyingglass"
         case .queue: return "list.bullet"
         case .stats: return "chart.bar.fill"
         case .settings: return "gearshape.fill"
@@ -41,7 +39,6 @@ struct RootView: View {
                 switch tab {
                 case .library: LibraryView()
                 case .search: SearchView()
-                case .qq: QQView()
                 case .queue: QueueView()
                 case .stats: StatsView()
                 case .settings: SettingsView()
