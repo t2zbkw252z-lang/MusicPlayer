@@ -75,11 +75,8 @@ struct AuroraShimmerText: View {
     let text: String
     var fontSize: CGFloat = 34
     var weight: UIFont.Weight = .semibold
-    /// .center 搜索页空状态；.leading 首页大标题
-    var alignment: HorizontalAlignment = .center
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model = AuroraModel()
 
     private let T = 2.75
@@ -92,36 +89,6 @@ struct AuroraShimmerText: View {
     }
 
     var body: some View {
-        Group {
-            if reduceMotion {
-                // 降级：静止极光渐变，不出生、不扫光
-                Text(text)
-                    .font(.system(size: fontSize,
-                                  weight: weight == .bold ? .bold : .semibold))
-                    .kerning(-0.2)
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.27, green: 0.47, blue: 1.00),
-                                Color(red: 0.60, green: 0.42, blue: 1.00),
-                                Color(red: 1.00, green: 0.34, blue: 0.50),
-                                settled.color,
-                            ],
-                            startPoint: .leading, endPoint: .trailing
-                        )
-                    )
-                    .frame(height: fontSize * 1.45)
-                    .frame(maxWidth: .infinity,
-                           alignment: alignment == .leading ? .leading : .center)
-            } else {
-                animatedBody
-            }
-        }
-        .accessibilityLabel(text)
-        .accessibilityAddTraits(.isStaticText)
-    }
-
-    private var animatedBody: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { tl in
             Canvas(opaque: false, rendersAsynchronously: false) { ctx, size in
                 draw(&ctx, size: size, now: tl.date)
@@ -148,6 +115,8 @@ struct AuroraShimmerText: View {
                     }
                 }
         )
+        .accessibilityLabel(text)
+        .accessibilityAddTraits(.isStaticText)
     }
 
     private func draw(_ ctx: inout GraphicsContext, size: CGSize, now: Date) {
@@ -161,7 +130,7 @@ struct AuroraShimmerText: View {
         let t = now.timeIntervalSince(model.start)
         let u = t.truncatingRemainder(dividingBy: T)
         let lineW = xs.last!
-        let x0 = alignment == .leading ? 0 : (size.width - lineW) / 2
+        let x0 = (size.width - lineW) / 2
         let y = size.height / 2
 
         let bandP = (u - 1.18) / 0.90

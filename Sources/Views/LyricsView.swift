@@ -5,6 +5,8 @@ import SwiftUI
 struct LyricsView: View {
     let lines: [LyricLine]
     let currentTime: Double
+    /// 氛围背景沉浸模式下用白色文字
+    var immersive: Bool = false
     var onSeek: (Double) -> Void
 
     @State private var lastManualScroll: Date?
@@ -27,16 +29,16 @@ struct LyricsView: View {
         ZStack(alignment: .bottom) {
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 14) {
+                    LazyVStack(spacing: 18) {
                         // 头尾留白，让第一行/最后一行也能滚到正中
-                        Color.clear.frame(height: 70)
+                        Color.clear.frame(height: 90)
                         ForEach(lines) { line in
                             lineView(line)
                                 .id(line.id)
                         }
-                        Color.clear.frame(height: 70)
+                        Color.clear.frame(height: 90)
                     }
-                    .padding(.horizontal, 28)
+                    .padding(.horizontal, 34)
                 }
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 6)
@@ -134,24 +136,26 @@ struct LyricsView: View {
         .animation(.easeInOut(duration: 0.3), value: currentIndex)
     }
 
-    /// 丝绸背景上的歌词（Silk 动态色随外观翻转）：当前行最亮/最深，其他行按距离淡出
     private func textColor(isCurrent: Bool, distance: Int) -> Color {
-        if isCurrent { return Silk.ink }
+        if isCurrent { return immersive ? .white : Theme.ink }
+        let base: Color = immersive ? .white : Theme.ink2
         switch distance {
-        case 1: return Silk.ink2.opacity(0.85)
-        case 2: return Silk.ink2.opacity(0.6)
-        default: return Silk.ink3.opacity(0.75)
+        case 1: return base.opacity(0.75)
+        case 2: return base.opacity(0.5)
+        default: return base.opacity(0.32)
         }
     }
 
     private func translationColor(isCurrent: Bool) -> Color {
-        isCurrent ? Theme.accent : Silk.ink3
+        if immersive { return .white.opacity(isCurrent ? 0.85 : 0.45) }
+        return isCurrent ? Theme.accent : Theme.ink3
     }
 }
 
 /// 无歌词 / 加载中占位（与唱片舞台同高，切换不跳）
 struct LyricsPlaceholder: View {
     var loading: Bool
+    var immersive: Bool = false
 
     @ScaledMetric(relativeTo: .subheadline) private var textSize: CGFloat = 14
 
@@ -159,18 +163,18 @@ struct LyricsPlaceholder: View {
         VStack(spacing: 12) {
             if loading {
                 ProgressView()
-                    .tint(Theme.accent)
+                    .tint(immersive ? .white : Theme.accent)
                 Text("找歌词中…")
                     .font(.system(size: textSize))
-                    .foregroundStyle(Silk.ink2)
+                    .foregroundStyle(immersive ? .white.opacity(0.8) : Theme.ink2)
             } else {
                 Image(systemName: "text.quote")
                     .font(.system(size: 30, weight: .light))
-                    .foregroundStyle(Silk.ink3)
+                    .foregroundStyle(immersive ? .white.opacity(0.6) : Theme.ink3)
                     .accessibilityHidden(true)
                 Text("暂无歌词")
                     .font(.system(size: textSize))
-                    .foregroundStyle(Silk.ink2)
+                    .foregroundStyle(immersive ? .white.opacity(0.8) : Theme.ink2)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

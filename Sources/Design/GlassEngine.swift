@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 // MARK: - Engine（弹簧常数与参考一致）
 
@@ -18,11 +17,8 @@ final class GlassEngine {
     var onSelect: ((Int) -> Void)?
     var onTile: ((Int) -> Void)?
     var onOpenChange: ((Bool) -> Void)?
-    /// 搜索已并入底栏胶囊作最后一项：点按进搜索，长按打开旧「+」抽屉
-    private var searchLongFired = false
-    private var searchTimer: DispatchWorkItem?
 
-    enum Mode { case none, bar, searchLong, tile(Int) }
+    enum Mode { case none, bar, plus, tile(Int) }
     var touching = false
     var mode: Mode = .none
     var last: Double? = nil
@@ -63,6 +59,12 @@ final class GlassEngine {
 
     func down(_ p: CGPoint, _ L: GlassLayout) {
         touching = true
+        let dx = p.x - L.plusC.x, dy = p.y - L.plusC.y
+        if dx * dx + dy * dy < (L.plusR + 10 * L.s) * (L.plusR + 10 * L.s) {
+            mode = .plus
+            plusPress.target = 1
+            return
+        }
         if isOpen {
             if L.panelFull.contains(p) {
                 var best = -1
@@ -84,23 +86,6 @@ final class GlassEngine {
             lift.target = 1
             sel.k = 420; sel.c = 30
             sel.target = min(Double(tabCount - 1), max(0, L.tabIndex(x: p.x)))
-            // 按在搜索项上长按 0.45s 展开/收起旧「+」快捷动作抽屉；
-            // 短按松手仍是进搜索（走正常 tab 选中）
-            searchLongFired = false
-            if Int(sel.target.rounded()) == tabCount - 1 {
-                let work = DispatchWorkItem { [weak self] in
-                    guard let self, self.touching, case .bar = self.mode else { return }
-                    self.searchLongFired = true
-                    self.mode = .searchLong
-                    self.lift.target = 0
-                    self.sel.k = 230; self.sel.c = 22
-                    self.sel.target = Double(self.selected)
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    self.setOpen(!self.isOpen)
-                }
-                searchTimer = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
-            }
         } else {
             mode = .none
         }
@@ -109,32 +94,19 @@ final class GlassEngine {
     func move(_ p: CGPoint, _ L: GlassLayout) {
         if case .bar = mode {
             sel.target = min(Double(tabCount - 1) + 0.12, max(-0.12, L.tabIndex(x: p.x)))
-            // 手指滑离搜索项就取消长按，恢复普通拖拽选 tab
-            if abs(L.tabIndex(x: p.x) - Double(tabCount - 1)) > 0.5 {
-                searchTimer?.cancel()
-                searchTimer = nil
-            }
         }
     }
 
     func up() {
         touching = false
-        searchTimer?.cancel()
-        searchTimer = nil
         switch mode {
         case .bar:
             lift.target = 0
             sel.k = 230; sel.c = 22
-            if isOpen {
-                // 抽屉展开时点底栏先收抽屉，不切 tab
-                setOpen(false)
-                sel.target = Double(selected)
-            } else {
-                select(min(tabCount - 1, max(0, Int(sel.target.rounded()))))
-            }
-        case .searchLong:
-            // 长按已处理抽屉，松手不再触发搜索
-            break
+            select(min(tabCount - 1, max(0, Int(sel.target.rounded()))))
+        case .plus:
+            plusPress.target = 0
+            setOpen(!isOpen)
         case .tile(let i):
             tilePress[i].target = 0
             setOpen(false)

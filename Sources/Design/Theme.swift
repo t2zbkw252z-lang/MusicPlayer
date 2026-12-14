@@ -103,7 +103,7 @@ struct PageHeader: View {
             if let trailing { trailing }
         }
         .padding(.horizontal, 20)
-        .padding(.top, 22)
+        .padding(.top, 14)
         .padding(.bottom, 12)
     }
 }
@@ -166,15 +166,13 @@ struct SectionTitle: View {
 struct EmptyStateView: View {
     let title: String
     let message: String
-    /// 紧凑版：唱片缩小、上下留白收紧（搜索页键盘弹起等矮视口）
-    var compact: Bool = false
 
     @ScaledMetric(relativeTo: .headline) private var titleSize: CGFloat = 17
     @ScaledMetric(relativeTo: .footnote) private var messageSize: CGFloat = 13
 
     var body: some View {
         VStack(spacing: 14) {
-            VinylDisc(artworkURL: nil, size: compact ? 64 : 92, dimmed: true)
+            VinylDisc(artworkURL: nil, size: 92, dimmed: true)
                 .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: titleSize, weight: .semibold, design: .rounded))
@@ -187,7 +185,7 @@ struct EmptyStateView: View {
                 .lineSpacing(3)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, compact ? 18 : 44)
+        .padding(.vertical, 44)
         .padding(.horizontal, 32)
     }
 }
@@ -198,8 +196,6 @@ struct VinylDisc: View {
     var artworkURL: URL?
     var size: CGFloat
     var dimmed: Bool = false
-    /// 中轴孔颜色：默认跟画布走；澄澈背景的播放页传浅色
-    var holeColor: Color = Theme.canvas
 
     var body: some View {
         ZStack {
@@ -229,7 +225,11 @@ struct VinylDisc: View {
             ZStack {
                 Circle().fill(Theme.accent)
                 if let artworkURL {
-                    CachedArtworkImage(url: artworkURL) { Color.clear }
+                    AsyncImage(url: artworkURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Color.clear
+                    }
                 }
             }
             .frame(width: size * 0.36, height: size * 0.36)
@@ -237,7 +237,7 @@ struct VinylDisc: View {
             .overlay(Circle().stroke(Color.black.opacity(0.25), lineWidth: 1))
             // 中轴孔
             Circle()
-                .fill(holeColor)
+                .fill(Theme.canvas)
                 .frame(width: size * 0.045, height: size * 0.045)
                 .overlay(Circle().stroke(Color.black.opacity(0.3), lineWidth: 0.5))
         }
@@ -252,14 +252,13 @@ struct SpinningVinyl: View {
     var artworkURL: URL?
     var size: CGFloat
     var spinning: Bool
-    var holeColor: Color = Theme.canvas
 
     @State private var baseAngle: Double = 0
     @State private var startDate: Date? = nil
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !spinning)) { context in
-            VinylDisc(artworkURL: artworkURL, size: size, holeColor: holeColor)
+            VinylDisc(artworkURL: artworkURL, size: size)
                 .rotationEffect(.degrees(angle(at: context.date)))
         }
         .frame(width: size, height: size)

@@ -132,8 +132,7 @@ static float4 layer1(float2 p, bool chroma, L1P) {
         g = feedBlur(p - n * f * K, r, FEEDA);
     }
     float3 milk = u.extra.y > 0.5 ? float3(0.10, 0.10, 0.12) : float3(1.0);
-    float milkAmt = u.extra.y > 0.5 ? 0.10 + 0.20 * oc : 0.36 + 0.14 * oc;
-    g = mix(g, milk, milkAmt);
+    g = mix(g, milk, 0.10 + 0.20 * oc);
     g += 0.16 * x * x * clamp(-n.y, 0.0, 1.0);
     g *= 1.0 - 0.14 * x * x * x * clamp(n.y, 0.0, 1.0);
     float rim = smoothstep(-1.7 * s, -0.3 * s, d);
@@ -150,8 +149,8 @@ static float4 layer1(float2 p, bool chroma, L1P) {
     if (rest > 0.01) {
         float dp = sdRR(p, u.lens.xy, u.lens.zw, 999.0);
         float a = aa(dp, px) * rest;
-        g = mix(g, u.accent.rgb, 0.08 * a);
-        g = mix(g, float3(1.0), (u.extra.y > 0.5 ? 0.10 : 0.20) * a);
+        g = mix(g, u.accent.rgb, 0.16 * a);
+        g = mix(g, float3(1.0), (u.extra.y > 0.5 ? 0.10 : 0.34) * a);
         g += smoothstep(-1.3 * s, -0.2 * s, dp) * a * 0.25;
         g = min(g, float3(1.0));
     }
@@ -167,8 +166,7 @@ static float4 layer1(float2 p, bool chroma, L1P) {
         if (abs(q.x - ci.x) < tabW * 0.5 && uv.y > 0.0 && uv.y < 1.0) {
             float lod = log2(max(1.0, u.misc.y * px * 0.6));
             float a = tabT.sample(sm, uv, level(lod)).a * tabA * (0.82 + 0.18 * near);
-            float3 base = mix(ink, float3(u.extra.y > 0.5 ? 0.62 : 0.40), (1.0 - near) * 0.45);
-            float3 tint = mix(base, u.accent.rgb, near);
+            float3 tint = mix(ink, u.accent.rgb, near * 0.92);
             g = mix(g, tint, a);
         }
     }
@@ -205,13 +203,13 @@ static float4 layer1(float2 p, bool chroma, L1P) {
     {
         float2 lp = p - u.plus.xy;
         float pp = u.misc.z;
-        if (length(lp) < u.plus.z) g = mix(g, u.accent.rgb, 0.14 * pp + 0.07);
+        if (length(lp) < u.plus.z) g = mix(g, u.accent.rgb, 0.10 * pp + 0.06);
         float cr = cos(u.plus.w), sr = sin(u.plus.w);
         float2 q = float2(lp.x * cr + lp.y * sr, -lp.x * sr + lp.y * cr) / (1.0 - 0.1 * pp);
-        float hb = 20.0 * s;
+        float hb = 15.0 * s;
         if (abs(q.x) < hb && abs(q.y) < hb) {
             float a = plusT.sample(sm, q / (2.0 * hb) + 0.5).a;
-            g = mix(g, u.accent.rgb, a);
+            g = mix(g, ink, a);
         }
     }
 
@@ -370,8 +368,8 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
 
         // 背景纹理：雾灰画布 + 树莓光晕 + 黑胶暗团，玻璃折射它
         feedTex = makeTex(w: size.width, h: size.height, scale: scale) { c in
-            let top = dark ? glassUI(0x1C1C1F) : glassUI(0xFFFFFF)
-            let bottom = dark ? glassUI(0x111113) : glassUI(0xF2F0EC)
+            let top = dark ? glassUI(0x1C1C1F) : glassUI(0xF7F5F1)
+            let bottom = dark ? glassUI(0x111113) : glassUI(0xECE9E4)
             if let cs = CGColorSpace(name: CGColorSpace.sRGB),
                let g = CGGradient(colorsSpace: cs, colors: [top.cgColor, bottom.cgColor] as CFArray, locations: nil) {
                 c.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
@@ -380,7 +378,7 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
             let glowC = CGPoint(x: size.width * 0.85, y: size.height * 0.1)
             if let cs = CGColorSpace(name: CGColorSpace.sRGB),
                let g = CGGradient(colorsSpace: cs,
-                                  colors: [glassUI(dark ? 0xE93D6E : 0xC21847, dark ? 0.30 : 0.10).cgColor,
+                                  colors: [glassUI(dark ? 0xE93D6E : 0xC21847, dark ? 0.34 : 0.26).cgColor,
                                            glassUI(dark ? 0xE93D6E : 0xC21847, 0).cgColor] as CFArray,
                                   locations: nil) {
                 c.drawRadialGradient(g, startCenter: glowC, startRadius: 0,
@@ -390,7 +388,7 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
             let discC = CGPoint(x: size.width * 0.12, y: size.height * 1.05)
             if let cs = CGColorSpace(name: CGColorSpace.sRGB),
                let g = CGGradient(colorsSpace: cs,
-                                  colors: [glassUI(0x17171A, dark ? 0.50 : 0.12).cgColor,
+                                  colors: [glassUI(0x17171A, dark ? 0.55 : 0.30).cgColor,
                                            glassUI(0x17171A, 0).cgColor] as CFArray,
                                   locations: nil) {
                 c.drawRadialGradient(g, startCenter: discC, startRadius: 0,
@@ -411,9 +409,9 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
             for i in 0..<tabs.count {
                 let p = L.tabCenter(Double(i))
                 let cx = p.x - L.bar.minX, cy = p.y - L.bar.minY
-                drawGlassSymbol(tabs[i].icon, cx: cx, cy: cy - 9 * s, pt: 19 * s,
+                drawGlassSymbol(tabs[i].icon, cx: cx, cy: cy - 8 * s, pt: 18 * s,
                                 weight: .semibold, color: .black)
-                drawGlassText(tabs[i].title, x: cx, y: cy + 8 * s, size: 10.5 * s,
+                drawGlassText(tabs[i].title, x: cx, y: cy + 6 * s, size: 10 * s,
                               weight: .semibold, color: .black, align: 1)
             }
         }
@@ -449,12 +447,8 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
             }
         }
 
-        // 旧圆钮纹理保留占位（搜索已并入底栏胶囊，plus 圆在画布外不绘制）
-        plusTex = makeTex(w: 40 * s, h: 40 * s, scale: scale) { _ in
-            drawGlassSymbol("magnifyingglass", cx: 20 * s, cy: 14.5 * s, pt: 16.5 * s,
-                            weight: .semibold, color: .black)
-            drawGlassText("搜索", x: 20 * s, y: 25.5 * s, size: 9.5 * s,
-                          weight: .semibold, color: .black, align: 1)
+        plusTex = makeTex(w: 30 * s, h: 30 * s, scale: scale) { _ in
+            drawGlassSymbol("plus", cx: 15 * s, cy: 15 * s, pt: 19 * s, weight: .semibold, color: .black)
         }
     }
 
@@ -512,7 +506,7 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
             v4(panel.midX, panel.midY, panel.width / 2, panel.height / 2),
             v4(rad, CGFloat(o), CGFloat(oc), CGFloat(1 - smooth(o * 2.6))),
             v4(L.bar.minX, L.bar.minY, L.bar.width, L.bar.height),
-            v4(L.plusC.x, L.plusC.y, pr, 0),
+            v4(L.plusC.x, L.plusC.y, pr, CGFloat(Double.pi * 0.75 * o)),
             v4(lensC.x, lensC.y, pw / 2, ph / 2),
             v4(lf, 1 + 0.30 * lf, max(0, 1 - lf), CGFloat(e.sel.x)),
             v4(pf.minX, pf.minY, pf.width, pf.height),

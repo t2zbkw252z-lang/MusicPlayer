@@ -54,13 +54,11 @@ final class KugouAPI {
     }
 
     static func track(from item: [String: Any]) -> Track? {
-        // 未登录优先普通 hash（更可能免费可播），高音质 hash 做降级备选；
-        // 已登录则优先高音质。备选 hash 存在 alternates，取址失败自动降档。
-        let hashes = orderedHashes(
-            high: [item["SQFileHash"], item["HQFileHash"]],
-            standard: item["FileHash"]
-        )
-        guard let hash = hashes.first else { return nil }
+        // 优先高音质 hash
+        let hash = (item["SQFileHash"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            ?? (item["HQFileHash"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            ?? (item["FileHash"] as? String)
+        guard let hash, !hash.isEmpty else { return nil }
         let name = clean((item["SongName"] as? String) ?? "未知歌曲")
         let singer = clean((item["SingerName"] as? String) ?? "未知歌手")
         let album = item["AlbumName"] as? String
@@ -70,37 +68,11 @@ final class KugouAPI {
         if let img = item["Image"] as? String, !img.isEmpty {
             artwork = URL(string: img.replacingOccurrences(of: "{size}", with: "400"))
         }
-        var track = Track(
+        return Track(
             id: "kugou:\(hash)", source: .kugou, title: name, artist: singer,
             album: album, duration: duration > 0 ? Double(duration) : nil,
             artworkURL: artwork, kugouHash: hash, kugouAlbumID: albumID
         )
-        track.alternates = hashAlternates(of: track, hashes: hashes)
-        return track
-    }
-
-    private static func orderedHashes(high: [Any?], standard: Any?) -> [String] {
-        let highHashes = high.compactMap { value -> String? in
-            guard let hash = value as? String, !hash.isEmpty else { return nil }
-            return hash
-        }
-        let standardHash = (standard as? String).flatMap { $0.isEmpty ? nil : $0 }
-        let ordered = AppConfig.kugouLoggedIn
-            ? highHashes + [standardHash].compactMap { $0 }
-            : [standardHash].compactMap { $0 } + highHashes
-        var seen: Set<String> = []
-        return ordered.filter { seen.insert($0).inserted }
-    }
-
-    private static func hashAlternates(of track: Track, hashes: [String]) -> [Track]? {
-        let alternates = hashes.dropFirst().map { hash in
-            var alternate = track
-            alternate.id = "kugou:\(hash)"
-            alternate.kugouHash = hash
-            alternate.alternates = nil
-            return alternate
-        }
-        return alternates.isEmpty ? nil : alternates
     }
 
     private static func clean(_ s: String) -> String {
@@ -108,12 +80,8 @@ final class KugouAPI {
             .replacingOccurrences(of: "</em>", with: "")
     }
 
-    /// 播放地址：移动接口 getSongInfo；试听片段不算可播。
-    func playURL(
-        hash: String,
-        albumID: String?,
-        expectedDuration: TimeInterval? = nil
-    ) async throws -> URL {
+    /// 播放地址：移动接口优先，PC 接口兜底
+    func playURL(hash: String, albumID: String?) async throws -> URL {
         // 1. m.kugou.com getSongInfo
         let resp = try await HTTPClient.shared.request(
             "https://m.kugou.com/app/i/getSongInfo.php",
@@ -121,8 +89,7 @@ final class KugouAPI {
             headers: ["User-Agent": Self.ua, "Referer": "https://m.kugou.com/"],
             cookie: AppConfig.kugouCookie.isEmpty ? nil : AppConfig.kugouCookie
         )
-        if let root = try? JSONSerialization.jsonObject(with: resp.data) as? [String: Any],
-           Self.isFullTrack(root, expectedDuration: expectedDuration) {
+        if let root = try? JSONSerialization.jsonObject(with: resp.data) as? [String: Any] {
             if let s = root["url"] as? String, !s.isEmpty, let url = URL(string: s) {
                 return url
             }
@@ -134,20 +101,7 @@ final class KugouAPI {
                 return url
             }
         }
-        throw AppError("酷狗拿不到完整播放地址")
-    }
-
-    /// 返回时长明显短于原曲时多半是试听片段，交给上层换 hash/换源。
-    private static func isFullTrack(
-        _ root: [String: Any],
-        expectedDuration: TimeInterval?
-    ) -> Bool {
-        guard let expectedDuration, expectedDuration > 60,
-              let returnedDuration = (root["timeLength"] as? NSNumber)?.doubleValue,
-              returnedDuration > 0 else {
-            return true
-        }
-        return returnedDuration >= expectedDuration * 0.8
+        throw AppError("酷狗拿不到播放地址（VIP 歌需在设置里登录酷狗）")
     }
 
     // MARK: - 榜单（免登录，已实测）
@@ -171,13 +125,11 @@ final class KugouAPI {
     }
 
     static func chartTrack(from item: [String: Any]) -> Track? {
-        // 首页免登录优先普通 hash（更可能免费可播），320/SQ 做降级备选；
-        // 已登录则优先高音质 hash。
-        let hashes = orderedHashes(
-            high: [item["sqhash"], item["320hash"]],
-            standard: item["hash"]
-        )
-        guard let hash = hashes.first else { return nil }
+        // 首页免登录优先可播：320 hash → 普通 hash → SQ（SQ 多为 VIP 档）
+        let hash = (item["320hash"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            ?? (item["hash"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            ?? (item["sqhash"] as? String)
+        guard let hash, !hash.isEmpty else { return nil }
         let name = clean((item["songname"] as? String) ?? "未知歌曲")
         var singer = "未知歌手"
         if let authors = item["authors"] as? [[String: Any]] {
@@ -190,13 +142,11 @@ final class KugouAPI {
         if let cover = item["album_sizable_cover"] as? String, !cover.isEmpty {
             artwork = URL(string: cover.replacingOccurrences(of: "{size}", with: "400"))
         }
-        var track = Track(
+        return Track(
             id: "kugou:\(hash)", source: .kugou, title: name, artist: singer,
             duration: duration > 0 ? Double(duration) : nil,
             artworkURL: artwork, kugouHash: hash, kugouAlbumID: albumID
         )
-        track.alternates = hashAlternates(of: track, hashes: hashes)
-        return track
     }
 
     // MARK: - 歌词（免登录，已实测：search 拿 id+accesskey，download 拿 base64 LRC）

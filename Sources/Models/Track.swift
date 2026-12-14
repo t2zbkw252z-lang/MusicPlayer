@@ -1,7 +1,7 @@
 import Foundation
 
-struct Track: Identifiable, Hashable, Codable, Sendable {
-    enum Source: String, Codable, Sendable {
+struct Track: Identifiable, Hashable, Codable {
+    enum Source: String, Codable {
         case local, audius, jamendo, archive, qq, netease, kugou
     }
 

@@ -86,8 +86,6 @@ struct LiquidGlassTabBar: View {
                 ForEach(Array(tabs.enumerated()), id: \.offset) { index, tab in
                     Button(tab.title) { selection = index }
                         .accessibilityValue(index == selection ? "已选中" : "")
-                        .accessibilityHint(index == tabs.count - 1
-                                           ? "长按打开快捷动作" : "")
                 }
                 Button(drawerOpen ? "关闭快捷动作" : "快捷动作") {
                     drawerOpen.toggle()
@@ -110,8 +108,10 @@ struct LiquidGlassTabBar: View {
             p.addRoundedRect(in: L.panelFull, cornerSize: CGSize(width: 28, height: 28))
         } else {
             p.addRoundedRect(in: L.bar.insetBy(dx: -8, dy: -12),
-                             cornerSize: CGSize(width: 36, height: 36))
+                             cornerSize: CGSize(width: 30, height: 30))
         }
+        p.addEllipse(in: CGRect(x: L.plusC.x - L.plusR - 10, y: L.plusC.y - L.plusR - 10,
+                                width: (L.plusR + 10) * 2, height: (L.plusR + 10) * 2))
         return p
     }
 }

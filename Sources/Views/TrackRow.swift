@@ -14,7 +14,11 @@ struct TrackRow: View {
         HStack(spacing: 13) {
             ZStack {
                 if let url = track.artworkURL {
-                    CachedArtworkImage(url: url) { Theme.accentSoft }
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Theme.accentSoft
+                    }
                     .frame(width: 48, height: 48)
                     .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                 } else {

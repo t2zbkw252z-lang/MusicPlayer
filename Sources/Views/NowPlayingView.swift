@@ -1,10 +1,9 @@
 import SwiftUI
 
 struct NowPlayingView: View {
-    /// 点队列钮：关播放页并跳队列 tab（RootView 注入）
-    var onOpenQueue: () -> Void = {}
     @EnvironmentObject private var player: PlayerEngine
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @ObservedObject private var favorites = Favorites.shared
     @State private var dragging: Double? = nil
     @State private var countUp = true
@@ -13,60 +12,70 @@ struct NowPlayingView: View {
     @State private var lyricsLoading = false
     @State private var glowColor: Color? = nil
 
-    @Environment(\.colorScheme) private var colorScheme
-
-    /// 丝绸背景随歌变色、随系统外观变明暗；Silk 色为动态色自动翻转
-    private var primaryText: Color { Silk.ink }
-    private var secondaryText: Color { Silk.ink2 }
-    private var chipBackground: Color { Silk.chip }
-    private var chipStroke: Color { Silk.chipStroke }
-
-    private var subtitleText: String {
-        guard let current = player.current else { return "" }
-        if let notice = player.sourceNotice {
-            return "\(current.subtitle) · \(notice)"
-        }
-        return current.subtitle
+    /// 氛围沉浸：有封面且未开降低透明度时，背景是封面模糊+深罩，文字切白色
+    private var immersive: Bool {
+        player.current?.artworkURL != nil && !reduceTransparency
     }
+    private var primaryText: Color { immersive ? .white : Theme.ink }
+    private var secondaryText: Color { immersive ? .white.opacity(0.75) : Theme.ink2 }
+    private var chipBackground: Color { immersive ? .white.opacity(0.16) : Theme.panelRaised }
+    private var chipStroke: Color { immersive ? .white.opacity(0.22) : Theme.hairline }
 
-    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 30
-    @ScaledMetric(relativeTo: .body) private var subtitleSize: CGFloat = 16
-    @ScaledMetric(relativeTo: .body) private var lyricLineSize: CGFloat = 16.5
-    @ScaledMetric(relativeTo: .caption) private var likesSize: CGFloat = 11.5
+    @ScaledMetric(relativeTo: .title2) private var titleSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .subheadline) private var subtitleSize: CGFloat = 14
+    @ScaledMetric(relativeTo: .subheadline) private var likesSize: CGFloat = 14.5
     @ScaledMetric(relativeTo: .caption) private var timeSize: CGFloat = 12
 
     var body: some View {
         GeometryReader { geo in
-            // 唱片直径：宽的 78% 与高的 38% 取小（约 300pt 量级），
-            // 给下方左对齐信息区留出呼吸感；光晕/唱针/舞台高按直径比例派生。
-            let disc = min(geo.size.width * 0.78, geo.size.height * 0.38)
+            // 唱片直径：宽的 82% 与高的 42% 取小——SE 到 Pro Max 都严丝合缝，
+            // 小屏不溢出、大屏不空荡；光晕/唱针/舞台高全部按直径比例派生。
+            let disc = min(geo.size.width * 0.82, geo.size.height * 0.42)
 
             ZStack {
-                SilkBackground(tint: glowColor, seed: player.current?.id)
+                AmbientBackground(
+                    artworkURL: player.current?.artworkURL,
+                    trackID: player.current?.id
+                )
 
                 VStack(spacing: 0) {
                     Capsule()
-                        .fill(Silk.ink3.opacity(0.55))
+                        .fill(immersive ? Color.white.opacity(0.5) : Theme.ink3.opacity(0.5))
                         .frame(width: 40, height: 5)
                         .padding(.top, 10)
 
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 8)
 
                     stage(disc: disc)
 
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 8)
 
-                    metaBlock
-                        .padding(.horizontal, 28)
+                    VStack(spacing: 7) {
+                        Text(player.current?.title ?? "未在播放")
+                            .font(.system(size: titleSize, weight: .bold, design: .rounded))
+                            .foregroundStyle(primaryText)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.85)
+                            .multilineTextAlignment(.center)
+                        Text(player.current?.subtitle ?? "")
+                            .font(.system(size: subtitleSize))
+                            .foregroundStyle(secondaryText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .padding(.horizontal, 30)
+
+                    likesRow
+                        .padding(.top, 14)
 
                     progressBar
-                        .padding(.horizontal, 28)
-                        .padding(.top, 18)
-
-                    transport
+                        .padding(.horizontal, 30)
                         .padding(.top, 20)
 
-                    Spacer(minLength: 12)
+                    transport
+                        .padding(.top, 22)
+
+                    Spacer(minLength: 14)
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -89,7 +98,6 @@ struct NowPlayingView: View {
                 .accessibilityLabel("关闭播放页")
             }
         }
-        // 不强制浅色：跟随系统/应用外观，深色模式背景变深色丝绸
         .task(id: player.current?.id) {
             await loadLyrics()
         }
@@ -110,11 +118,12 @@ struct NowPlayingView: View {
         ZStack {
             if showLyrics {
                 if lyricLines.isEmpty {
-                    LyricsPlaceholder(loading: lyricsLoading)
+                    LyricsPlaceholder(loading: lyricsLoading, immersive: immersive)
                 } else {
                     LyricsView(
                         lines: lyricLines,
-                        currentTime: dragging ?? player.currentTime
+                        currentTime: dragging ?? player.currentTime,
+                        immersive: immersive
                     ) { time in
                         player.seek(to: time)
                     }
@@ -145,19 +154,17 @@ struct NowPlayingView: View {
     }
 
     /// 黑胶主视觉：光晕、唱片、唱针同比例缩放（基准直径 300）。
-    /// 光晕染封面主色（无封面/黑白封面回退树莓红），澄澈背景上保持淡。
+    /// 光晕染封面主色（无封面/黑白封面回退树莓红），沉浸模式下更浓。
     private func vinylStage(disc: CGFloat) -> some View {
         ZStack {
             Circle()
-                .fill((glowColor ?? Theme.accent).opacity(0.16))
+                .fill((glowColor ?? Theme.accent).opacity(immersive ? 0.38 : 0.14))
                 .frame(width: disc * 1.1, height: disc * 1.1)
                 .blur(radius: disc * 0.153)
             SpinningVinyl(
                 artworkURL: player.current?.artworkURL,
                 size: disc,
-                spinning: player.isPlaying,
-                holeColor: colorScheme == .dark
-                    ? Silk.hex(0x1C1F26) : Silk.hex(0xEEF5FE)
+                spinning: player.isPlaying
             )
             tonearm(disc: disc)
         }
@@ -180,10 +187,9 @@ struct NowPlayingView: View {
                 .rotationEffect(.degrees(player.isPlaying ? 24 : 8), anchor: .top)
                 .offset(x: -34 * k, y: 6 * k)
             Circle()
-                .fill(Color.white)
+                .fill(Theme.panelRaised)
                 .frame(width: 34 * k, height: 34 * k)
-                .overlay(Circle().stroke(Silk.chipStroke, lineWidth: 1))
-                .shadow(color: Silk.ink3.opacity(0.35), radius: 6 * k, y: 3 * k)
+                .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
                 .overlay(Circle().fill(Theme.accent).frame(width: 10 * k, height: 10 * k))
                 .offset(x: -20 * k, y: -8 * k)
         }
@@ -192,88 +198,45 @@ struct NowPlayingView: View {
         .allowsHitTesting(false)
     }
 
-    /// 左对齐信息区（A 排版）：标题行（歌名 + 爱心/喜欢数在右）、
-    /// 歌手、单行当前歌词、图标行（只放已有动作：歌词/唱片切换）。
-    /// 爱心 pop + 喜欢数鼓轮滚动为微形变控件（参数同参考实现）。
-    private var metaBlock: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 12) {
-                Text(player.current?.title ?? "未在播放")
-                    .font(.system(size: titleSize, weight: .bold, design: .rounded))
-                    .foregroundStyle(primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 8)
-                VStack(spacing: 2) {
-                    HeartLikeButton(liked: favorites.contains(player.current), size: 26) {
-                        guard let cur = player.current else { return false }
-                        let on = favorites.toggle(cur)
-                        countUp = on
-                        return on
-                    }
-                    HStack(spacing: 3) {
-                        RollingCount(value: favorites.count, up: countUp)
-                        Text("首喜欢")
-                    }
-                    .font(.system(size: likesSize, weight: .medium))
-                    .foregroundStyle(secondaryText)
-                    .animation(.spring(response: 0.38, dampingFraction: 0.82),
-                               value: favorites.count)
+    /// 点赞微形变：爱心 pop + 光环，收藏数 3D 鼓轮滚动；右侧歌词/唱片切换
+    private var likesRow: some View {
+        ZStack {
+            HStack(spacing: 6) {
+                HeartLikeButton(liked: favorites.contains(player.current), immersive: immersive) {
+                    guard let cur = player.current else { return false }
+                    let on = favorites.toggle(cur)
+                    countUp = on
+                    return on
                 }
-                .opacity(player.current == nil ? 0.35 : 1)
-                .disabled(player.current == nil)
+                HStack(spacing: 4) {
+                    RollingCount(value: favorites.count, up: countUp)
+                    Text("首喜欢")
+                }
+                .font(.system(size: likesSize, weight: .medium))
+                .tracking(-0.1)
+                .foregroundStyle(primaryText)
+                .animation(.spring(response: 0.38, dampingFraction: 0.82), value: favorites.count)
             }
+            .opacity(player.current == nil ? 0.35 : 1)
+            .disabled(player.current == nil)
 
-            Text(subtitleText)
-                .font(.system(size: subtitleSize))
-                .foregroundStyle(secondaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-                .padding(.top, 6)
-
-            // 单行当前歌词：跟随进度；无歌词时保留高度不跳版，文案克制
-            Text(currentLyricText ?? " ")
-                .font(.system(size: lyricLineSize, weight: .semibold))
-                .foregroundStyle(primaryText.opacity(0.88))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(height: lyricLineSize * 1.35, alignment: .leading)
-                .padding(.top, 18)
-                .accessibilityHidden(currentLyricText == nil)
-
-            HStack(spacing: 14) {
+            HStack {
+                Spacer()
                 Button {
                     withAnimation(.easeInOut(duration: 0.35)) { showLyrics.toggle() }
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: showLyrics ? "opticaldisc" : "text.quote")
-                            .font(.system(size: 14, weight: .semibold))
-                        Text(showLyrics ? "唱片" : "歌词")
-                            .font(.system(size: 13.5, weight: .semibold))
-                    }
-                    .foregroundStyle(showLyrics ? Theme.onAccent : secondaryText)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: Theme.minTouch)
-                    .background(showLyrics ? Theme.accent : chipBackground, in: Capsule())
-                    .overlay(Capsule().stroke(chipStroke, lineWidth: showLyrics ? 0 : 1))
+                    Image(systemName: showLyrics ? "opticaldisc" : "text.quote")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(showLyrics ? Theme.onAccent : secondaryText)
+                        .frame(width: 44, height: 44)
+                        .background(showLyrics ? Theme.accent : chipBackground, in: Circle())
+                        .overlay(Circle().stroke(chipStroke, lineWidth: showLyrics ? 0 : 1))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(showLyrics ? "显示唱片" : "显示歌词")
-                Spacer()
             }
-            .padding(.top, 16)
+            .padding(.horizontal, 30)
         }
-    }
-
-    /// 当前唱到的歌词行（与 LyricsView 同步逻辑一致：time <= now + 0.2）
-    private var currentLyricText: String? {
-        guard !lyricLines.isEmpty else { return nil }
-        let now = dragging ?? player.currentTime
-        var text: String? = nil
-        for line in lyricLines {
-            if line.time <= now + 0.2 { text = line.text } else { break }
-        }
-        return text
     }
 
     private var progressBar: some View {
@@ -283,15 +246,16 @@ struct NowPlayingView: View {
                 let ratio = player.duration > 0 ? min(1, max(0, value / player.duration)) : 0
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Silk.track)
+                        .fill(immersive ? Color.white.opacity(0.3) : Theme.hairline)
                         .frame(height: 6)
                     Capsule()
-                        .fill(Silk.ink)
+                        .fill(immersive ? Color.white : Theme.accent)
                         .frame(width: geo.size.width * ratio, height: 6)
                     Circle()
-                        .fill(Silk.knob)
+                        .fill(immersive ? Color.white : Theme.panelRaised)
                         .frame(width: 18, height: 18)
-                        .overlay(Circle().stroke(Silk.ink, lineWidth: 2))
+                        .overlay(Circle().stroke(immersive ? Color.white.opacity(0.4) : Theme.accent,
+                                                 lineWidth: 2.5))
                         .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
                         .offset(x: geo.size.width * ratio - 9)
                 }
@@ -342,32 +306,11 @@ struct NowPlayingView: View {
 
     private var transport: some View {
         HStack(spacing: 0) {
-            // 播放顺序（排序）：图标 + 小字标注当前模式，点按循环切换
-            // 列表循环 → 随机 → 单曲循环 → 顺序播放，与队列页同状态源
-            Button {
-                player.cyclePlayMode()
-            } label: {
-                VStack(spacing: 3) {
-                    Image(systemName: player.playMode.symbol)
-                        .font(.system(size: 17, weight: .semibold))
-                    Text(player.playMode.shortTitle)
-                        .font(.system(size: 10.5, weight: .semibold))
-                }
-                .foregroundStyle(player.playMode == .sequential
-                                 ? secondaryText : Theme.onAccent)
-                .frame(width: 52, height: 52)
-                .background(player.playMode == .sequential
-                            ? chipBackground : Theme.accent,
-                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(chipStroke,
-                                lineWidth: player.playMode == .sequential ? 1 : 0)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("播放顺序，\(player.playMode.title)，点按切换")
+            transportButton(
+                icon: "shuffle",
+                label: player.shuffle ? "随机播放，已开启" : "随机播放，已关闭",
+                active: player.shuffle
+            ) { player.toggleShuffle() }
 
             Spacer()
 
@@ -398,30 +341,27 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            // 队列钮与左侧模式钮同宽，控制区左右对称
-            Button {
-                onOpenQueue()
-            } label: {
-                VStack(spacing: 3) {
-                    Image(systemName: "list.bullet")
-                        .font(.system(size: 17, weight: .semibold))
-                    Text("队列")
-                        .font(.system(size: 10.5, weight: .semibold))
-                }
-                .foregroundStyle(secondaryText)
-                .frame(width: 52, height: 52)
-                .background(chipBackground,
-                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(chipStroke, lineWidth: 1)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("播放队列")
+            transportButton(
+                icon: player.repeatMode.symbol,
+                label: "循环播放，\(player.repeatMode.title)",
+                active: player.repeatMode != .off
+            ) { player.cycleRepeat() }
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 34)
+    }
+
+    private func transportButton(icon: String, label: String, active: Bool,
+                                 action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(active ? Theme.onAccent : secondaryText)
+                .frame(width: 44, height: 44)
+                .background(active ? Theme.accent : chipBackground, in: Circle())
+                .overlay(Circle().stroke(chipStroke, lineWidth: active ? 0 : 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private func timeText(_ seconds: Double) -> String {

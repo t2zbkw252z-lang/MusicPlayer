@@ -1,6 +1,6 @@
 import Foundation
 
-enum StreamSource: Sendable {
+enum StreamSource {
     case local(URL)
     case remote(URL, headers: [String: String])
 }
