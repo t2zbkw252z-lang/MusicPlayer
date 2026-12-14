@@ -42,11 +42,11 @@ struct HomeView: View {
                 .opacity(morphCoveringHome ? 0 : 1)
                 .allowsHitTesting(!morphCoveringHome)
                 .accessibilityHidden(morphCoveringHome)
-            if let openedPlaylist {
+            if let opened = openedPlaylist {
                 // 形变层独立子视图：逐帧状态只在它内部流转，
                 // 不再每帧重算整个首页（榜单/卡片/极光标题）
                 PlaylistMorphOverlayView(
-                    playlist: openedPlaylist,
+                    playlist: opened,
                     fromGlobal: morphFromGlobal,
                     reduceMotion: reduceMotion,
                     engine: morphEngine,
