@@ -8,6 +8,7 @@ struct SearchView: View {
     @State private var loading = false
     @State private var message: String?
     @State private var searched = false
+    @State private var lastRunQuery = ""
 
     @ScaledMetric(relativeTo: .subheadline) private var fieldFontSize: CGFloat = 15
     @ScaledMetric(relativeTo: .footnote) private var messageFontSize: CGFloat = 13
@@ -36,6 +37,7 @@ struct SearchView: View {
                 } else if !query.isEmpty {
                     Button {
                         query = ""
+                        lastRunQuery = ""
                         results = []
                         searched = false
                         message = nil
@@ -102,8 +104,16 @@ struct SearchView: View {
                 .padding(.top, 8)
             }
         }
+        .task(id: query) {
+            let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !q.isEmpty, q != lastRunQuery else { return }
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard !Task.isCancelled else { return }
+            run()
+        }
     }
 
+    /// 输入防抖在 body 的 task 里（见下方修饰符）
     private var subtitle: String {
         var logged: [String] = []
         if AppConfig.qqLoggedIn { logged.append("QQ") }
@@ -118,6 +128,7 @@ struct SearchView: View {
     private func run() {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
+        lastRunQuery = q
         loading = true
         message = nil
         Task { @MainActor in

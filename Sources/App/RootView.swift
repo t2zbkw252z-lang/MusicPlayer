@@ -35,6 +35,10 @@ enum AppTab: String, CaseIterable, Identifiable {
 struct RootView: View {
     @EnvironmentObject private var player: PlayerEngine
     @State private var tab: AppTab = .home
+    /// 底栏只剩四 tab；本地从首页入口进，搜索从右下圆钮进，
+    /// 进这两页时底栏选中态停在上一个 tab，不乱跳。
+    private static let barTabs: [AppTab] = [.home, .queue, .stats, .settings]
+    @State private var barIndex = 0
     @State private var showNowPlaying = false
     @State private var drawerOpen = false
     @State private var toast: String? = nil
@@ -47,7 +51,7 @@ struct RootView: View {
 
             Group {
                 switch tab {
-                case .home: HomeView()
+                case .home: HomeView(onOpenLibrary: { tab = .library })
                 case .library: LibraryView()
                 case .search: SearchView()
                 case .queue: QueueView()
@@ -85,13 +89,17 @@ struct RootView: View {
                 }
                 LiquidGlassTabBar(
                     selection: Binding(
-                        get: { AppTab.allCases.firstIndex(of: tab) ?? 0 },
-                        set: { tab = AppTab.allCases[min(AppTab.allCases.count - 1, max(0, $0))] }
+                        get: { barIndex },
+                        set: { index in
+                            barIndex = min(Self.barTabs.count - 1, max(0, index))
+                            tab = Self.barTabs[barIndex]
+                        }
                     ),
                     drawerOpen: $drawerOpen,
-                    tabs: AppTab.allCases.map { (icon: $0.icon, title: $0.title) },
+                    tabs: Self.barTabs.map { (icon: $0.icon, title: $0.title) },
                     tiles: Self.drawerTiles,
-                    onTile: handleTile
+                    onTile: handleTile,
+                    onSearch: { tab = .search }
                 )
             }
             .animation(.spring(response: 0.45, dampingFraction: 0.85), value: player.current?.id)

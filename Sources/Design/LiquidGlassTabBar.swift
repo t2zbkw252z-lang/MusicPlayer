@@ -16,6 +16,8 @@ struct LiquidGlassTabBar: View {
     let tabs: [(icon: String, title: String)]
     let tiles: [(icon: String, name: String)]
     var onTile: (Int) -> Void
+    /// 右下圆钮点按进搜索（长按展开快捷动作抽屉）
+    var onSearch: () -> Void = {}
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var engine = GlassEngine()
@@ -62,6 +64,7 @@ struct LiquidGlassTabBar: View {
                 if selection != i { selection = i }
             }
             engine.onTile = { i in onTile(i) }
+            engine.onSearchTap = { onSearch() }
             engine.onOpenChange = { o in
                 if drawerOpen != o { drawerOpen = o }
             }
@@ -87,6 +90,8 @@ struct LiquidGlassTabBar: View {
                     Button(tab.title) { selection = index }
                         .accessibilityValue(index == selection ? "已选中" : "")
                 }
+                Button("搜索") { onSearch() }
+                    .accessibilityHint("长按打开快捷动作")
                 Button(drawerOpen ? "关闭快捷动作" : "快捷动作") {
                     drawerOpen.toggle()
                 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - Engine（弹簧常数与参考一致）
 
@@ -17,6 +18,10 @@ final class GlassEngine {
     var onSelect: ((Int) -> Void)?
     var onTile: ((Int) -> Void)?
     var onOpenChange: ((Bool) -> Void)?
+    /// 右下圆钮点按 = 搜索；长按 = 打开旧「+」快捷动作抽屉
+    var onSearchTap: (() -> Void)?
+    private var plusLongFired = false
+    private var plusTimer: DispatchWorkItem?
 
     enum Mode { case none, bar, plus, tile(Int) }
     var touching = false
@@ -63,6 +68,16 @@ final class GlassEngine {
         if dx * dx + dy * dy < (L.plusR + 10 * L.s) * (L.plusR + 10 * L.s) {
             mode = .plus
             plusPress.target = 1
+            plusLongFired = false
+            // 长按 0.45s 展开/收起快捷动作抽屉，点按则走搜索
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.touching, case .plus = self.mode else { return }
+                self.plusLongFired = true
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                self.setOpen(!self.isOpen)
+            }
+            plusTimer = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
             return
         }
         if isOpen {
@@ -106,7 +121,15 @@ final class GlassEngine {
             select(min(tabCount - 1, max(0, Int(sel.target.rounded()))))
         case .plus:
             plusPress.target = 0
-            setOpen(!isOpen)
+            plusTimer?.cancel()
+            plusTimer = nil
+            if plusLongFired {
+                // 长按已处理抽屉，松手不再触发
+            } else if isOpen {
+                setOpen(false)
+            } else {
+                onSearchTap?()
+            }
         case .tile(let i):
             tilePress[i].target = 0
             setOpen(false)

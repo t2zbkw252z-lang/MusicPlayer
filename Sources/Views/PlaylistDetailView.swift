@@ -84,11 +84,7 @@ struct PlaylistDetailView: View {
     private var artwork: some View {
         Group {
             if let url = playlist.artworkURL {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Theme.accentSoft
-                }
+                CachedArtworkImage(url: url) { Theme.accentSoft }
             } else {
                 ZStack {
                     Theme.accentSoft

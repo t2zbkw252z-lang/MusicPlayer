@@ -3,7 +3,6 @@ import SwiftUI
 struct NowPlayingView: View {
     @EnvironmentObject private var player: PlayerEngine
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @ObservedObject private var favorites = Favorites.shared
     @State private var dragging: Double? = nil
     @State private var countUp = true
@@ -12,14 +11,11 @@ struct NowPlayingView: View {
     @State private var lyricsLoading = false
     @State private var glowColor: Color? = nil
 
-    /// 氛围沉浸：有封面且未开降低透明度时，背景是封面模糊+深罩，文字切白色
-    private var immersive: Bool {
-        player.current?.artworkURL != nil && !reduceTransparency
-    }
-    private var primaryText: Color { immersive ? .white : Theme.ink }
-    private var secondaryText: Color { immersive ? .white.opacity(0.75) : Theme.ink2 }
-    private var chipBackground: Color { immersive ? .white.opacity(0.16) : Theme.panelRaised }
-    private var chipStroke: Color { immersive ? .white.opacity(0.22) : Theme.hairline }
+    /// 澄澈丝绸背景固定浅色，文字/控件一律深色（不随外观设置翻白）
+    private var primaryText: Color { Silk.ink }
+    private var secondaryText: Color { Silk.ink2 }
+    private var chipBackground: Color { Silk.chip }
+    private var chipStroke: Color { Silk.chipStroke }
 
     @ScaledMetric(relativeTo: .title2) private var titleSize: CGFloat = 24
     @ScaledMetric(relativeTo: .subheadline) private var subtitleSize: CGFloat = 14
@@ -33,14 +29,11 @@ struct NowPlayingView: View {
             let disc = min(geo.size.width * 0.82, geo.size.height * 0.42)
 
             ZStack {
-                AmbientBackground(
-                    artworkURL: player.current?.artworkURL,
-                    trackID: player.current?.id
-                )
+                SilkBackground(tint: glowColor)
 
                 VStack(spacing: 0) {
                     Capsule()
-                        .fill(immersive ? Color.white.opacity(0.5) : Theme.ink3.opacity(0.5))
+                        .fill(Silk.ink3.opacity(0.55))
                         .frame(width: 40, height: 5)
                         .padding(.top, 10)
 
@@ -98,6 +91,8 @@ struct NowPlayingView: View {
                 .accessibilityLabel("关闭播放页")
             }
         }
+        // 播放页固定澄澈浅色：状态栏/材质不随外观设置变暗
+        .preferredColorScheme(.light)
         .task(id: player.current?.id) {
             await loadLyrics()
         }
@@ -118,12 +113,11 @@ struct NowPlayingView: View {
         ZStack {
             if showLyrics {
                 if lyricLines.isEmpty {
-                    LyricsPlaceholder(loading: lyricsLoading, immersive: immersive)
+                    LyricsPlaceholder(loading: lyricsLoading)
                 } else {
                     LyricsView(
                         lines: lyricLines,
-                        currentTime: dragging ?? player.currentTime,
-                        immersive: immersive
+                        currentTime: dragging ?? player.currentTime
                     ) { time in
                         player.seek(to: time)
                     }
@@ -154,17 +148,18 @@ struct NowPlayingView: View {
     }
 
     /// 黑胶主视觉：光晕、唱片、唱针同比例缩放（基准直径 300）。
-    /// 光晕染封面主色（无封面/黑白封面回退树莓红），沉浸模式下更浓。
+    /// 光晕染封面主色（无封面/黑白封面回退树莓红），澄澈背景上保持淡。
     private func vinylStage(disc: CGFloat) -> some View {
         ZStack {
             Circle()
-                .fill((glowColor ?? Theme.accent).opacity(immersive ? 0.38 : 0.14))
+                .fill((glowColor ?? Theme.accent).opacity(0.16))
                 .frame(width: disc * 1.1, height: disc * 1.1)
                 .blur(radius: disc * 0.153)
             SpinningVinyl(
                 artworkURL: player.current?.artworkURL,
                 size: disc,
-                spinning: player.isPlaying
+                spinning: player.isPlaying,
+                holeColor: Silk.hex(0xEEF5FE)
             )
             tonearm(disc: disc)
         }
@@ -187,9 +182,10 @@ struct NowPlayingView: View {
                 .rotationEffect(.degrees(player.isPlaying ? 24 : 8), anchor: .top)
                 .offset(x: -34 * k, y: 6 * k)
             Circle()
-                .fill(Theme.panelRaised)
+                .fill(Color.white)
                 .frame(width: 34 * k, height: 34 * k)
-                .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
+                .overlay(Circle().stroke(Silk.chipStroke, lineWidth: 1))
+                .shadow(color: Silk.ink3.opacity(0.35), radius: 6 * k, y: 3 * k)
                 .overlay(Circle().fill(Theme.accent).frame(width: 10 * k, height: 10 * k))
                 .offset(x: -20 * k, y: -8 * k)
         }
@@ -202,7 +198,7 @@ struct NowPlayingView: View {
     private var likesRow: some View {
         ZStack {
             HStack(spacing: 6) {
-                HeartLikeButton(liked: favorites.contains(player.current), immersive: immersive) {
+                HeartLikeButton(liked: favorites.contains(player.current)) {
                     guard let cur = player.current else { return false }
                     let on = favorites.toggle(cur)
                     countUp = on
@@ -246,16 +242,15 @@ struct NowPlayingView: View {
                 let ratio = player.duration > 0 ? min(1, max(0, value / player.duration)) : 0
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(immersive ? Color.white.opacity(0.3) : Theme.hairline)
+                        .fill(Silk.track)
                         .frame(height: 6)
                     Capsule()
-                        .fill(immersive ? Color.white : Theme.accent)
+                        .fill(Silk.ink)
                         .frame(width: geo.size.width * ratio, height: 6)
                     Circle()
-                        .fill(immersive ? Color.white : Theme.panelRaised)
+                        .fill(Color.white)
                         .frame(width: 18, height: 18)
-                        .overlay(Circle().stroke(immersive ? Color.white.opacity(0.4) : Theme.accent,
-                                                 lineWidth: 2.5))
+                        .overlay(Circle().stroke(Silk.ink, lineWidth: 2))
                         .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
                         .offset(x: geo.size.width * ratio - 9)
                 }

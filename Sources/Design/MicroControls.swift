@@ -129,8 +129,6 @@ struct PressDeform<Content: View>: View {
 struct HeartLikeButton: View {
     let liked: Bool
     var size: CGFloat = 22
-    /// 氛围背景沉浸模式下未点亮爱心用白色
-    var immersive: Bool = false
     /// 返回切换后的 liked 状态
     let toggle: () -> Bool
 
@@ -149,7 +147,7 @@ struct HeartLikeButton: View {
                 .opacity(ring > 0 ? 1 : 0)
             Image(systemName: "heart")
                 .font(.system(size: size, weight: .medium))
-                .foregroundStyle(immersive ? Color.white.opacity(0.85) : Theme.ink2)
+                .foregroundStyle(Silk.ink2)
                 .opacity(isLiked ? 0 : 1)
             Image(systemName: "heart.fill")
                 .font(.system(size: size, weight: .medium))

@@ -203,13 +203,13 @@ static float4 layer1(float2 p, bool chroma, L1P) {
     {
         float2 lp = p - u.plus.xy;
         float pp = u.misc.z;
-        if (length(lp) < u.plus.z) g = mix(g, u.accent.rgb, 0.10 * pp + 0.06);
+        if (length(lp) < u.plus.z) g = mix(g, u.accent.rgb, 0.14 * pp + 0.16);
         float cr = cos(u.plus.w), sr = sin(u.plus.w);
         float2 q = float2(lp.x * cr + lp.y * sr, -lp.x * sr + lp.y * cr) / (1.0 - 0.1 * pp);
-        float hb = 15.0 * s;
+        float hb = 20.0 * s;
         if (abs(q.x) < hb && abs(q.y) < hb) {
             float a = plusT.sample(sm, q / (2.0 * hb) + 0.5).a;
-            g = mix(g, ink, a);
+            g = mix(g, u.accent.rgb, a);
         }
     }
 
@@ -447,8 +447,12 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
             }
         }
 
-        plusTex = makeTex(w: 30 * s, h: 30 * s, scale: scale) { _ in
-            drawGlassSymbol("plus", cx: 15 * s, cy: 15 * s, pt: 19 * s, weight: .semibold, color: .black)
+        // 右下圆钮 = 搜索：放大镜 + 小字（点按搜索，长按快捷动作抽屉）
+        plusTex = makeTex(w: 40 * s, h: 40 * s, scale: scale) { _ in
+            drawGlassSymbol("magnifyingglass", cx: 20 * s, cy: 14.5 * s, pt: 16.5 * s,
+                            weight: .semibold, color: .black)
+            drawGlassText("搜索", x: 20 * s, y: 25.5 * s, size: 9.5 * s,
+                          weight: .semibold, color: .black, align: 1)
         }
     }
 
@@ -506,7 +510,7 @@ final class GlassRenderer: NSObject, MTKViewDelegate {
             v4(panel.midX, panel.midY, panel.width / 2, panel.height / 2),
             v4(rad, CGFloat(o), CGFloat(oc), CGFloat(1 - smooth(o * 2.6))),
             v4(L.bar.minX, L.bar.minY, L.bar.width, L.bar.height),
-            v4(L.plusC.x, L.plusC.y, pr, CGFloat(Double.pi * 0.75 * o)),
+            v4(L.plusC.x, L.plusC.y, pr, 0),
             v4(lensC.x, lensC.y, pw / 2, ph / 2),
             v4(lf, 1 + 0.30 * lf, max(0, 1 - lf), CGFloat(e.sel.x)),
             v4(pf.minX, pf.minY, pf.width, pf.height),

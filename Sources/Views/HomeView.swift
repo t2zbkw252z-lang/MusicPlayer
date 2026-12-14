@@ -5,6 +5,8 @@ import SwiftUI
 /// 每块独立加载、独立失败、独立重试；先渲染上次缓存，再后台刷新。
 struct HomeView: View {
     @EnvironmentObject private var player: PlayerEngine
+    /// 本地入口（底栏去掉本地 tab 后从这里进）
+    var onOpenLibrary: () -> Void = {}
 
     private enum SectionState<T> {
         case loading
@@ -29,6 +31,7 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 header
+                libraryEntry
                 playlistSection
                 chartSection(title: "热歌榜", subtitle: "网易云", state: hot) { await loadHot() }
                 newSongsSection
@@ -70,6 +73,45 @@ struct HomeView: View {
                 .foregroundStyle(Theme.ink2)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// 本地音乐入口：与榜单行同款面板，点进原来的本地页
+    private var libraryEntry: some View {
+        Button(action: onOpenLibrary) {
+            HStack(spacing: 13) {
+                ZStack {
+                    Circle().fill(Theme.accentSoft)
+                    Image(systemName: "opticaldisc.fill")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+                .frame(width: 44, height: 44)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("本地音乐")
+                        .font(.system(size: sectionSize, weight: .bold, design: .rounded))
+                        .foregroundStyle(Theme.ink)
+                    Text("导入的歌都在这里")
+                        .font(.system(size: moreSize))
+                        .foregroundStyle(Theme.ink2)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.ink3)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(minHeight: Theme.minTouch)
+            .background(Theme.panel,
+                        in: RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
+                    .stroke(Theme.hairline, lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("本地音乐，导入的歌都在这里")
     }
 
     private var dateText: String {
@@ -369,11 +411,7 @@ private struct PlaylistCard: View {
     private var artwork: some View {
         Group {
             if let url = playlist.artworkURL {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Theme.accentSoft
-                }
+                CachedArtworkImage(url: url) { Theme.accentSoft }
             } else {
                 ZStack {
                     Theme.accentSoft
@@ -408,11 +446,7 @@ private struct NewSongCard: View {
             VStack(alignment: .leading, spacing: 7) {
                 ZStack {
                     if let url = track.artworkURL {
-                        AsyncImage(url: url) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            Theme.accentSoft
-                        }
+                        CachedArtworkImage(url: url) { Theme.accentSoft }
                         .frame(width: cardSize, height: cardSize)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     } else {
@@ -473,11 +507,7 @@ private struct RankedTrackRow: View {
 
             ZStack {
                 if let url = track.artworkURL {
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        Theme.accentSoft
-                    }
+                    CachedArtworkImage(url: url) { Theme.accentSoft }
                     .frame(width: 48, height: 48)
                     .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                 } else {

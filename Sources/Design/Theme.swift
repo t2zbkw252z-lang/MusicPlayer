@@ -196,6 +196,8 @@ struct VinylDisc: View {
     var artworkURL: URL?
     var size: CGFloat
     var dimmed: Bool = false
+    /// 中轴孔颜色：默认跟画布走；澄澈背景的播放页传浅色
+    var holeColor: Color = Theme.canvas
 
     var body: some View {
         ZStack {
@@ -225,11 +227,7 @@ struct VinylDisc: View {
             ZStack {
                 Circle().fill(Theme.accent)
                 if let artworkURL {
-                    AsyncImage(url: artworkURL) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        Color.clear
-                    }
+                    CachedArtworkImage(url: artworkURL) { Color.clear }
                 }
             }
             .frame(width: size * 0.36, height: size * 0.36)
@@ -237,7 +235,7 @@ struct VinylDisc: View {
             .overlay(Circle().stroke(Color.black.opacity(0.25), lineWidth: 1))
             // 中轴孔
             Circle()
-                .fill(Theme.canvas)
+                .fill(holeColor)
                 .frame(width: size * 0.045, height: size * 0.045)
                 .overlay(Circle().stroke(Color.black.opacity(0.3), lineWidth: 0.5))
         }
@@ -252,13 +250,14 @@ struct SpinningVinyl: View {
     var artworkURL: URL?
     var size: CGFloat
     var spinning: Bool
+    var holeColor: Color = Theme.canvas
 
     @State private var baseAngle: Double = 0
     @State private var startDate: Date? = nil
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !spinning)) { context in
-            VinylDisc(artworkURL: artworkURL, size: size)
+            VinylDisc(artworkURL: artworkURL, size: size, holeColor: holeColor)
                 .rotationEffect(.degrees(angle(at: context.date)))
         }
         .frame(width: size, height: size)

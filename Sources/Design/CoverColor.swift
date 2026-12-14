@@ -11,8 +11,7 @@ enum CoverColor {
         let key = url.absoluteString
         if let cached = cache[key] { return cached }
         var result: Color?
-        if let (data, _) = try? await URLSession.shared.data(from: url),
-           let image = UIImage(data: data) {
+        if let image = await ArtworkCache.image(for: url) {
             result = extract(from: image)
         }
         cache[key] = .some(result)
@@ -75,43 +74,105 @@ enum CoverColor {
     }
 }
 
-/// 封面氛围背景：封面重模糊 + 深色罩，切歌交叉淡化；
-/// 无封面或开启「降低透明度」时回退原主题画布，一模一样。
-struct AmbientBackground: View {
-    var artworkURL: URL?
-    var trackID: String?
+// MARK: - 澄澈丝绸背景（播放页 / 歌词页固定浅色，不随外观设置变）
+
+/// 丝绸背景上的固定深色文字/控件色：背景永远明亮透亮，
+/// 不能用会随深色模式翻白的 Theme.ink。
+enum Silk {
+    static let ink = Color(red: 0.086, green: 0.102, blue: 0.125)   // #161A20
+    static let ink2 = Color(red: 0.290, green: 0.333, blue: 0.400)  // #4A5566
+    static let ink3 = Color(red: 0.486, green: 0.541, blue: 0.612)  // #7C8A9C
+    static let chip = Color.white.opacity(0.5)
+    static let chipStroke = Color.white.opacity(0.85)
+    static let track = Color(red: 0.118, green: 0.176, blue: 0.275).opacity(0.2)
+
+    static func hex(_ rgb: UInt) -> Color {
+        Color(
+            red: Double((rgb >> 16) & 0xFF) / 255,
+            green: Double((rgb >> 8) & 0xFF) / 255,
+            blue: Double(rgb & 0xFF) / 255
+        )
+    }
+}
+
+/// 浅蓝白丝绸光泽：对角渐变 + 白/浅蓝径向高光，像光在丝绸上流动；
+/// 封面主色只做极淡色晕（tint），整体永远明亮澄澈，不暗不灰。
+/// 开「降低透明度」时只留基础渐变。
+struct SilkBackground: View {
+    var tint: Color? = nil
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         ZStack {
-            CanvasBackground()
-            if let artworkURL, !reduceTransparency {
-                GeometryReader { geo in
-                    AsyncImage(url: artworkURL) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        Color.clear
-                    }
-                    // 过扫描 1.4 倍，模糊边缘不露白
-                    .frame(width: geo.size.width * 1.4, height: geo.size.height * 1.4)
-                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
-                    .saturation(1.25)
-                    .blur(radius: 60)
-                }
-                .overlay(Color.black.opacity(0.48))
-                .overlay(
-                    LinearGradient(
-                        colors: [.clear, Color.black.opacity(0.28)],
-                        startPoint: .center,
-                        endPoint: .bottom
-                    )
+            LinearGradient(
+                colors: [Silk.hex(0xEAF3FE), Silk.hex(0xC3D9F8), Silk.hex(0xF2F8FF),
+                         Silk.hex(0xB4CFF5), Silk.hex(0xEEF5FE)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            if !reduceTransparency {
+                RadialGradient(
+                    colors: [Color.white.opacity(0.9), .clear],
+                    center: UnitPoint(x: 0.16, y: 0.04),
+                    startRadius: 0, endRadius: 430
                 )
-                .ignoresSafeArea()
-                .id(trackID ?? artworkURL.absoluteString)
-                .transition(.opacity)
+                RadialGradient(
+                    colors: [Silk.hex(0x6EA0F0).opacity(0.42), .clear],
+                    center: UnitPoint(x: 0.92, y: 0.26),
+                    startRadius: 0, endRadius: 400
+                )
+                RadialGradient(
+                    colors: [Color.white.opacity(0.8), .clear],
+                    center: UnitPoint(x: 0.24, y: 0.94),
+                    startRadius: 0, endRadius: 460
+                )
+                if let tint {
+                    RadialGradient(
+                        colors: [tint.opacity(0.16), .clear],
+                        center: UnitPoint(x: 0.82, y: 0.62),
+                        startRadius: 0, endRadius: 420
+                    )
+                }
             }
         }
-        .animation(.easeInOut(duration: 0.7), value: trackID)
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.7), value: tint)
+    }
+}
+
+// MARK: - 封面内存缓存（AsyncImage 无缓存，滚动/切页反复下载）
+
+@MainActor
+enum ArtworkCache {
+    private static let cache = NSCache<NSURL, UIImage>()
+
+    static func image(for url: URL) async -> UIImage? {
+        if let hit = cache.object(forKey: url as NSURL) { return hit }
+        guard let (data, _) = try? await URLSession.shared.data(from: url),
+              let image = UIImage(data: data) else { return nil }
+        cache.setObject(image, forKey: url as NSURL)
+        return image
+    }
+}
+
+/// 带内存缓存的封面图，接口与原 AsyncImage 用法一致（scaledToFill）。
+struct CachedArtworkImage<Placeholder: View>: View {
+    let url: URL
+    @ViewBuilder var placeholder: () -> Placeholder
+
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                placeholder()
+            }
+        }
+        .task(id: url) {
+            image = await ArtworkCache.image(for: url)
+        }
     }
 }
